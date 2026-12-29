@@ -1,0 +1,248 @@
+import React from 'react';
+import { Download, Pause, Play, RotateCcw } from 'lucide-react';
+import { buildAnonymousCsv, calculateWpm, useReadEaseStore } from '../store';
+import { countWords } from '../lib/textUtils';
+
+function formatDuration(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m} dk ${s.toString().padStart(2, '0')} sn`;
+}
+
+export const MetricsPanel: React.FC = () => {
+  const {
+    settings,
+    sessions,
+    activeSeconds,
+    timerRunning,
+    setTimerRunning,
+    resetActiveTimer,
+    activeTextContent,
+  } = useReadEaseStore();
+
+  const currentWords = countWords(activeTextContent);
+  const currentWpm = calculateWpm(currentWords, activeSeconds);
+
+  const avgWpm =
+    sessions.length > 0
+      ? Math.round(sessions.reduce((acc, s) => acc + s.wpm, 0) / sessions.length)
+      : 0;
+
+  const avgAccuracy =
+    sessions.length > 0
+      ? Math.round(
+          (sessions.reduce((acc, s) => acc + (s.quiz_toplam > 0 ? s.quiz_dogru / s.quiz_toplam : 0), 0) /
+            sessions.length) *
+            100
+        )
+      : 0;
+
+  const ratedSessions = sessions.filter((s) => s.memnuniyet !== null);
+  const avgSatisfaction =
+    ratedSessions.length > 0
+      ? (ratedSessions.reduce((acc, s) => acc + (s.memnuniyet ?? 0), 0) / ratedSessions.length).toFixed(1)
+      : '—';
+
+  const handleDownloadCsv = () => {
+    const csv = buildAnonymousCsv(sessions);
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `readease-pilot-anonim-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
+            Öğrenci kodu: {settings.studentCode} · Kişisel veri içermez
+          </p>
+          <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Ölçüm Paneli</h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDownloadCsv}
+          disabled={sessions.length === 0}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-base font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
+          style={{
+            backgroundColor: 'var(--re-accent)',
+            color: 'var(--re-accent-text)',
+          }}
+        >
+          <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Anonim CSV İndir</span>
+        </button>
+      </section>
+
+      {/* Aktif Oturum ve Özet Metrikler */}
+      <section
+        aria-label="Canlı Ölçüm Özeti"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div
+          className="rounded-xl border p-5"
+          style={{
+            backgroundColor: 'var(--re-surface)',
+            borderColor: 'var(--re-border)',
+          }}
+        >
+          <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
+            Aktif Okuma Süresi
+          </p>
+          <p className="mt-1 text-2xl font-bold re-tabular">{formatDuration(activeSeconds)}</p>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTimerRunning(!timerRunning)}
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--re-bg)',
+                borderColor: 'var(--re-border)',
+                color: 'var(--re-text)',
+              }}
+            >
+              {timerRunning ? (
+                <>
+                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Duraklat</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Devam</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={resetActiveTimer}
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+              style={{
+                backgroundColor: 'var(--re-bg)',
+                borderColor: 'var(--re-border)',
+                color: 'var(--re-text)',
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sıfırla</span>
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="rounded-xl border p-5"
+          style={{
+            backgroundColor: 'var(--re-surface)',
+            borderColor: 'var(--re-border)',
+          }}
+        >
+          <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
+            Okuma Hızı (WPM)
+          </p>
+          <p className="mt-1 text-2xl font-bold re-tabular">{sessions.length > 0 ? avgWpm : currentWpm} k/dk</p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            Anlık metin: {currentWords} kelime
+          </p>
+        </div>
+
+        <div
+          className="rounded-xl border p-5"
+          style={{
+            backgroundColor: 'var(--re-surface)',
+            borderColor: 'var(--re-border)',
+          }}
+        >
+          <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
+            Ortalama Quiz Doğruluğu
+          </p>
+          <p className="mt-1 text-2xl font-bold re-tabular">
+            {sessions.length > 0 ? `%${avgAccuracy}` : '—'}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            Toplam {sessions.length} kayıtlı oturum
+          </p>
+        </div>
+
+        <div
+          className="rounded-xl border p-5"
+          style={{
+            backgroundColor: 'var(--re-surface)',
+            borderColor: 'var(--re-border)',
+          }}
+        >
+          <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
+            Ortalama Memnuniyet
+          </p>
+          <p className="mt-1 text-2xl font-bold re-tabular">
+            {avgSatisfaction === '—' ? '—' : `${avgSatisfaction} / 5`}
+          </p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            Sekme kaybında süre duraklar
+          </p>
+        </div>
+      </section>
+
+      {/* Oturum Tablosu */}
+      <section
+        className="rounded-xl border p-5"
+        style={{
+          backgroundColor: 'var(--re-bg)',
+          borderColor: 'var(--re-border)',
+        }}
+      >
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">Oturum Geçmişi</h2>
+          <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            CSV kolonları: ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet
+          </span>
+        </div>
+
+        {sessions.length === 0 ? (
+          <p className="py-8 text-base" style={{ color: 'var(--re-text-muted)' }}>
+            Henüz kayıtlı oturum yok. Bir metin okuyup quiz bölümünde sonucu kaydettiğinde burada görünür.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--re-border)', color: 'var(--re-text-muted)' }}>
+                  <th className="py-2.5 pr-3 font-semibold">Öğrenci</th>
+                  <th className="py-2.5 pr-3 font-semibold">Tarih</th>
+                  <th className="py-2.5 pr-3 font-semibold">Metin</th>
+                  <th className="py-2.5 pr-3 font-semibold">Mod</th>
+                  <th className="py-2.5 pr-3 font-semibold">Süre</th>
+                  <th className="py-2.5 pr-3 font-semibold">WPM</th>
+                  <th className="py-2.5 pr-3 font-semibold">Quiz</th>
+                  <th className="py-2.5 font-semibold">Memnuniyet</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.map((s) => (
+                  <tr key={s.oturum_id} className="border-b" style={{ borderColor: 'var(--re-border)' }}>
+                    <td className="py-3 pr-3 font-semibold">{s.ogrenci_kodu}</td>
+                    <td className="py-3 pr-3 re-tabular">{s.tarih}</td>
+                    <td className="py-3 pr-3">{s.metin_baslik}</td>
+                    <td className="py-3 pr-3">{s.mod === 'sade' ? `Sade (${s.seviye})` : 'Orijinal'}</td>
+                    <td className="py-3 pr-3 re-tabular">{s.sure_sn} sn</td>
+                    <td className="py-3 pr-3 re-tabular font-semibold">{s.wpm}</td>
+                    <td className="py-3 pr-3 re-tabular">
+                      {s.quiz_dogru}/{s.quiz_toplam}
+                    </td>
+                    <td className="py-3 re-tabular">{s.memnuniyet ? `${s.memnuniyet}/5` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};

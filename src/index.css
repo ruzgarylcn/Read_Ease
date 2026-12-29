@@ -1,0 +1,216 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Yerel tema değişkenleri: varsayılan Krem (#FAF3E0 / #2B2B2B) */
+:root {
+  --re-bg: #FAF3E0;
+  --re-surface: #F3E9CF;
+  --re-surface-alt: #EBE0C2;
+  --re-border: #D9CCA8;
+  --re-text: #2B2B2B;
+  --re-text-muted: #57524A;
+  --re-accent: #1D4ED8;
+  --re-accent-hover: #1E40AF;
+  --re-accent-text: #FFFFFF;
+  --re-highlight: #FEF08A;
+  --re-highlight-text: #1F2937;
+  --re-syllable-a: #B45309;
+  --re-syllable-b: #1D4ED8;
+  --re-ruler-bg: rgba(29, 78, 216, 0.12);
+  --re-ruler-border: rgba(29, 78, 216, 0.45);
+  --re-danger: #B91C1C;
+  --re-success: #166534;
+  --re-warn: #92400E;
+  --re-warn-bg: #FEF3C7;
+  --re-focus: #1D4ED8;
+}
+
+/* Açık Mavi Tema */
+[data-theme="blue"] {
+  --re-bg: #E8F0F8;
+  --re-surface: #DCE7F3;
+  --re-surface-alt: #CFDFEE;
+  --re-border: #B6CCE2;
+  --re-text: #1A2733;
+  --re-text-muted: #45586B;
+  --re-accent: #1E40AF;
+  --re-accent-hover: #1E3A8A;
+  --re-accent-text: #FFFFFF;
+  --re-highlight: #FDE68A;
+  --re-highlight-text: #1A2733;
+  --re-syllable-a: #9A3412;
+  --re-syllable-b: #1E40AF;
+  --re-ruler-bg: rgba(30, 64, 175, 0.12);
+  --re-ruler-border: rgba(30, 64, 175, 0.45);
+  --re-danger: #991B1B;
+  --re-success: #166534;
+  --re-warn: #92400E;
+  --re-warn-bg: #FEF3C7;
+  --re-focus: #1E40AF;
+}
+
+/* Mint Tema */
+[data-theme="mint"] {
+  --re-bg: #E6F2E6;
+  --re-surface: #D7E9D7;
+  --re-surface-alt: #C9E0C9;
+  --re-border: #AECBAE;
+  --re-text: #1F2D1F;
+  --re-text-muted: #465B46;
+  --re-accent: #166534;
+  --re-accent-hover: #14532D;
+  --re-accent-text: #FFFFFF;
+  --re-highlight: #FEF08A;
+  --re-highlight-text: #1F2D1F;
+  --re-syllable-a: #9A3412;
+  --re-syllable-b: #166534;
+  --re-ruler-bg: rgba(22, 101, 52, 0.12);
+  --re-ruler-border: rgba(22, 101, 52, 0.45);
+  --re-danger: #991B1B;
+  --re-success: #14532D;
+  --re-warn: #854D0E;
+  --re-warn-bg: #FEF9C3;
+  --re-focus: #166534;
+}
+
+/* Koyu Tema */
+[data-theme="dark"] {
+  --re-bg: #1E1E24;
+  --re-surface: #272730;
+  --re-surface-alt: #31313D;
+  --re-border: #434354;
+  --re-text: #E8E6E0;
+  --re-text-muted: #B8B5AE;
+  --re-accent: #60A5FA;
+  --re-accent-hover: #93C5FD;
+  --re-accent-text: #111827;
+  --re-highlight: #854D0E;
+  --re-highlight-text: #FEF9C3;
+  --re-syllable-a: #FBBF24;
+  --re-syllable-b: #93C5FD;
+  --re-ruler-bg: rgba(147, 197, 253, 0.14);
+  --re-ruler-border: rgba(147, 197, 253, 0.5);
+  --re-danger: #FCA5A5;
+  --re-success: #86EFAC;
+  --re-warn: #FCD34D;
+  --re-warn-bg: #3B3218;
+  --re-focus: #93C5FD;
+}
+
+html,
+body {
+  background-color: var(--re-bg);
+  color: var(--re-text);
+  margin: 0;
+  padding: 0;
+  font-family: "Lexend", "Atkinson Hyperlegible", "Verdana", "Arial", sans-serif;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Disleksi kuralı: italik, tamamı büyük harf, iki yana yaslama ve altı çizili bağlantı yok */
+em, i {
+  font-style: normal;
+}
+
+a {
+  text-decoration: none;
+  font-weight: 600;
+  color: var(--re-accent);
+}
+
+a:hover {
+  color: var(--re-accent-hover);
+}
+
+/* Görünür odak halkası (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 3px solid var(--re-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Okuma metni yardımcı sınıfı */
+.re-reader-prose {
+  text-align: left;
+  max-width: 65ch;
+  font-style: normal;
+  text-transform: none;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* Kelime etkileşim vurgusu */
+.re-word-btn {
+  display: inline;
+  padding: 0 2px;
+  border-radius: 4px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  word-spacing: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.re-word-btn:hover {
+  background-color: var(--re-surface-alt);
+}
+
+.re-word-active {
+  background-color: var(--re-highlight) !important;
+  color: var(--re-highlight-text) !important;
+  border-radius: 4px;
+}
+
+.re-sentence-active {
+  background-color: var(--re-highlight);
+  color: var(--re-highlight-text);
+  border-radius: 6px;
+  padding: 2px 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.re-sentence-dim {
+  opacity: 0.4;
+}
+
+/* Sayısal tablolar için sabit genişlikli rakamlar */
+.re-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* prefers-reduced-motion desteği */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Skip link */
+.re-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  background: var(--re-accent);
+  color: var(--re-accent-text);
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.re-skip-link:focus {
+  top: 12px;
+}

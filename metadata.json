@@ -1,0 +1,6 @@
+{
+  "name": "ReadEase",
+  "description": "Disleksi tanılı öğrenciler için tamamen çevrimdışı, gizlilik odaklı Türkçe okuma asistanı.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
