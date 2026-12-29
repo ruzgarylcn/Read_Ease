@@ -1,6 +1,8 @@
 import {
+  GlossaryItem,
   LocalModelInfo,
   QuizData,
+  SimplifiedItem,
   SimplifyLevel,
   SimplificationResult,
   SummaryResult,
@@ -13,7 +15,6 @@ import {
   summarizeWithRuleEngine,
   validateQuizJson,
 } from './ruleEngine';
-import { chunkTextBySentences } from './textUtils';
 
 const DEFAULT_MODEL_INFO: LocalModelInfo = {
   connected: false,
@@ -25,8 +26,87 @@ const DEFAULT_MODEL_INFO: LocalModelInfo = {
   ramProfile: 'Standart (8 GB RAM önerisi: Qwen2.5-3B-Instruct Q4_K_M)',
 };
 
+export type SseEvent =
+  | { type: 'chunk_start'; index: number; total: number }
+  | { type: 'items'; items: SimplifiedItem[] }
+  | { type: 'glossary'; glossary: GlossaryItem[] }
+  | { type: 'done'; warnings?: string[]; model_name?: string }
+  | { type: 'error'; message: string };
+
 /**
- * Yalnızca kullanıcının açıkça etkinleştirdiği yerel localhost FastAPI sunucusunu yoklar.
+ * POST fetch üzerinden dönen SSE akışını (data: <tek satır JSON>\n\n) güvenli biçimde ayrıştırır.
+ * Yarım kalan TCP/stream parçalarını tamponlar.
+ */
+export async function parseSseStream(
+  stream: ReadableStream<Uint8Array>,
+  onEvent: (event: SseEvent) => void,
+  signal?: AbortSignal
+): Promise<void> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  const onAbort = () => {
+    void reader.cancel().catch(() => undefined);
+  };
+  signal?.addEventListener('abort', onAbort, { once: true });
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw new DOMException('İşlem durduruldu', 'AbortError');
+      }
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const frames = buffer.split('\n\n');
+      buffer = frames.pop() ?? '';
+
+      for (const frame of frames) {
+        for (const line of frame.split('\n')) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith('data:')) continue;
+          const payload = trimmed.slice(5).trim();
+          if (!payload) continue;
+          try {
+            const parsed = JSON.parse(payload) as SseEvent;
+            if (parsed && typeof parsed.type === 'string') {
+              onEvent(parsed);
+            }
+          } catch {
+            // Bozuk tekil satırı atla; akış kesilmesin
+          }
+        }
+      }
+    }
+
+    // Akış kapanırken tamponda son çerçeve kaldıysa işle
+    const tail = (buffer + decoder.decode()).trim();
+    if (tail) {
+      for (const line of tail.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+        const payload = trimmed.slice(5).trim();
+        if (!payload) continue;
+        try {
+          const parsed = JSON.parse(payload) as SseEvent;
+          if (parsed && typeof parsed.type === 'string') {
+            onEvent(parsed);
+          }
+        } catch {
+          // Yok say
+        }
+      }
+    }
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Yerel localhost FastAPI sunucusunu 1.8 sn zaman aşımıyla yoklar.
  */
 export async function probeLocalBackend(backendUrl: string): Promise<LocalModelInfo> {
   const cleanUrl = backendUrl.replace(/\/$/, '');
@@ -45,10 +125,11 @@ export async function probeLocalBackend(backendUrl: string): Promise<LocalModelI
       llm_ready?: boolean;
     };
     const isLlmReady = Boolean(data.llm_ready);
+    const modelName = data.model_name ?? 'Qwen2.5-3B-Instruct (Q4_K_M)';
     return {
       connected: isLlmReady,
-      engineName: isLlmReady ? 'Yerel LLM bağlı' : 'Kural motoru (önizleme)',
-      modelName: data.model_name ?? 'Qwen2.5-3B-Instruct (Q4_K_M)',
+      engineName: isLlmReady ? `Yerel LLM bağlı · ${modelName}` : 'Kural motoru (önizleme)',
+      modelName,
       sha256: data.sha256 ?? 'Hesaplanmadı',
       backendUrl: cleanUrl,
       piperAvailable: Boolean(data.piper_available),
@@ -59,53 +140,88 @@ export async function probeLocalBackend(backendUrl: string): Promise<LocalModelI
   }
 }
 
+export class LocalLlmError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LocalLlmError';
+  }
+}
+
 export async function simplifyText(params: {
   text: string;
   level: SimplifyLevel;
   qualityMode: boolean;
   backendUrl: string;
   useLocalBackend: boolean;
-  onProgress?: (current: number, total: number, partial: SimplificationResult['items']) => void;
+  onProgress?: (current: number, total: number, partial: SimplifiedItem[]) => void;
   signal?: AbortSignal;
 }): Promise<SimplificationResult> {
   const { text, level, qualityMode, backendUrl, useLocalBackend, onProgress, signal } = params;
 
   if (useLocalBackend) {
     const cleanUrl = backendUrl.replace(/\/$/, '');
-    try {
-      const chunks = chunkTextBySentences(text, 400, 600);
-      const allItems: SimplificationResult['items'] = [];
-      const glossaryMap = new Map<string, string>();
-      let modelName = 'Yerel GGUF';
+    const allItems: SimplifiedItem[] = [];
+    const glossaryMap = new Map<string, string>();
+    let modelName = 'Yerel GGUF';
+    let warnings: string[] = [];
+    let currentChunk = 0;
+    let totalChunks = 1;
+    let streamError: string | null = null;
 
-      for (let i = 0; i < chunks.length; i++) {
-        if (signal?.aborted) throw new DOMException('İşlem durduruldu', 'AbortError');
-        const res = await fetch(`${cleanUrl}/api/simplify`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: chunks[i],
-            level,
-            quality_mode: qualityMode,
-          }),
-          signal,
-        });
-        if (!res.ok) throw new Error('Yerel LLM yanıt veremedi.');
-        const data = (await res.json()) as {
-          items?: SimplificationResult['items'];
-          glossary?: SimplificationResult['glossary'];
-          model_name?: string;
-        };
-        if (data.model_name) modelName = data.model_name;
-        if (Array.isArray(data.items)) {
-          allItems.push(...data.items);
-          onProgress?.(i + 1, chunks.length, [...allItems]);
+    const onAbort = () => {
+      void fetch(`${cleanUrl}/api/cancel`, { method: 'POST' }).catch(() => undefined);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      const res = await fetch(`${cleanUrl}/api/simplify/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          level,
+          quality_mode: qualityMode,
+        }),
+        signal,
+      });
+
+      if (!res.ok || !res.body) {
+        let detail = 'Yerel LLM sunucusu şu anda yanıt veremiyor.';
+        try {
+          const errJson = (await res.json()) as { detail?: string };
+          if (errJson.detail) detail = errJson.detail;
+        } catch {
+          // Varsayılan Türkçe mesajı koru
         }
-        if (Array.isArray(data.glossary)) {
-          for (const g of data.glossary) {
-            glossaryMap.set(g.term, g.meaning);
+        throw new LocalLlmError(detail);
+      }
+
+      await parseSseStream(
+        res.body,
+        (event) => {
+          if (event.type === 'chunk_start') {
+            currentChunk = event.index + 1;
+            totalChunks = Math.max(1, event.total);
+            onProgress?.(currentChunk, totalChunks, [...allItems]);
+          } else if (event.type === 'items' && Array.isArray(event.items)) {
+            allItems.push(...event.items);
+            onProgress?.(currentChunk, totalChunks, [...allItems]);
+          } else if (event.type === 'glossary' && Array.isArray(event.glossary)) {
+            for (const g of event.glossary) {
+              glossaryMap.set(g.term, g.meaning);
+            }
+          } else if (event.type === 'done') {
+            if (event.model_name) modelName = event.model_name;
+            if (Array.isArray(event.warnings)) warnings = event.warnings;
+          } else if (event.type === 'error') {
+            streamError = event.message || 'Yerel LLM akışı sırasında bir hata oluştu.';
           }
-        }
+        },
+        signal
+      );
+
+      if (streamError) {
+        throw new LocalLlmError(streamError);
       }
 
       return {
@@ -113,13 +229,20 @@ export async function simplifyText(params: {
         glossary: [...glossaryMap.entries()].map(([term, meaning]) => ({ term, meaning })),
         level,
         engine: 'local-llm',
-        engineLabel: 'Yerel LLM bağlı',
+        engineLabel: `Yerel LLM bağlı · ${modelName}`,
         modelName,
+        warnings,
         createdAt: new Date().toISOString(),
       };
     } catch (err) {
       if ((err as Error).name === 'AbortError') throw err;
-      // Bağlantı kurulamazsa dürüst biçimde önizleme kural motoruna düş
+      if (err instanceof LocalLlmError) throw err;
+      // Sessiz fallback YOK: dürüst hata fırlat, kullanıcı "Kural motoruyla dene" seçebilsin.
+      throw new LocalLlmError(
+        'Yerel LLM bağlantısı kesildi. İstersen bu metni kural motoru (önizleme) ile deneyebilirsin.'
+      );
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
     }
   }
 
@@ -195,7 +318,6 @@ export async function generateQuiz(params: {
   useLocalBackend: boolean;
 }): Promise<QuizData> {
   if (params.useLocalBackend) {
-    // JSON şeması bozuksa 1 kez yeniden deneme
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch(`${params.backendUrl.replace(/\/$/, '')}/api/quiz`, {
@@ -216,6 +338,7 @@ export async function generateQuiz(params: {
               sourceTextId: params.textId,
               sourceMode: params.sourceMode,
               engine: 'local-llm',
+              questionKind: 'comprehension',
             };
           }
         }
@@ -225,11 +348,13 @@ export async function generateQuiz(params: {
     }
   }
 
+  const ruleQuiz = generateQuizWithRuleEngine(params.text, params.textId);
   return {
-    questions: generateQuizWithRuleEngine(params.text, params.textId),
+    questions: ruleQuiz.questions,
     mode: params.mode,
     sourceTextId: params.textId,
     sourceMode: params.sourceMode,
     engine: 'rule-fallback',
+    questionKind: ruleQuiz.questionKind,
   };
 }

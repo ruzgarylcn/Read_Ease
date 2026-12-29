@@ -4,19 +4,48 @@ import { DEFAULT_SETTINGS, useReadEaseStore } from '../store';
 import { FONTS, THEMES } from '../lib/themes';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export const SettingsDrawer: React.FC = () => {
-  const { settings, settingsOpen, setSettingsOpen, updateSettings } = useReadEaseStore();
+interface SettingsDrawerProps {
+  returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
+}
+
+export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }) => {
+  const { settings, settingsOpen, setSettingsOpen, updateSettings, localModelInfo } =
+    useReadEaseStore();
+  const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!settingsOpen) return;
     closeBtnRef.current?.focus();
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSettingsOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSettingsOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusables = drawerRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, setSettingsOpen]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      returnFocusRef?.current?.focus();
+    };
+  }, [settingsOpen, setSettingsOpen, returnFocusRef]);
 
   if (!settingsOpen) return null;
 
@@ -29,6 +58,7 @@ export const SettingsDrawer: React.FC = () => {
       }}
     >
       <aside
+        ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-label="Okuma Ayarları"
@@ -39,12 +69,16 @@ export const SettingsDrawer: React.FC = () => {
           color: 'var(--re-text)',
         }}
       >
-        <div className="flex items-center justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--re-border)' }}>
+        <div
+          className="flex items-center justify-between gap-4 border-b pb-4"
+          style={{ borderColor: 'var(--re-border)' }}
+        >
           <h2 className="text-xl font-bold">Okuma Ayarları</h2>
           <button
             ref={closeBtnRef}
             type="button"
             onClick={() => setSettingsOpen(false)}
+            aria-label="Ayarlar penceresini kapat"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-surface)',
@@ -236,6 +270,25 @@ export const SettingsDrawer: React.FC = () => {
                 className="h-5 w-5 accent-blue-700"
               />
             </label>
+
+            {/* B4: Yerel LLM kullan anahtarı */}
+            <div className="rounded-lg border p-3" style={{ borderColor: 'var(--re-border)', backgroundColor: 'var(--re-surface)' }}>
+              <label className="flex min-h-[40px] items-center justify-between gap-4">
+                <span className="text-base font-semibold">Yerel LLM kullan</span>
+                <input
+                  type="checkbox"
+                  disabled={!localModelInfo.connected}
+                  checked={settings.preferLocalBackend && localModelInfo.connected}
+                  onChange={(e) => updateSettings({ preferLocalBackend: e.target.checked })}
+                  className="h-5 w-5 accent-blue-700 disabled:opacity-45"
+                />
+              </label>
+              {!localModelInfo.connected && (
+                <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
+                  readease/scripts/start.bat ile yerel sunucuyu başlatın.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="space-y-3 border-t pt-4" style={{ borderColor: 'var(--re-border)' }}>

@@ -20,7 +20,7 @@ def generate_quiz_with_engine(engine: Engine, text: str) -> QuizResponse:
         raw = engine.generate(
             system_prompt=QUIZ_SYSTEM_PROMPT,
             user_prompt=user_prompt,
-            max_tokens=1024,
+            max_tokens=DEFAULT_GENERATION_PARAMS["max_tokens_quiz"],
             temperature=DEFAULT_GENERATION_PARAMS["temperature"],
             top_p=DEFAULT_GENERATION_PARAMS["top_p"],
         )

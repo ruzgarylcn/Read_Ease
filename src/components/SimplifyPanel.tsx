@@ -19,6 +19,8 @@ interface SimplifyPanelProps {
   lockedLevel: SimplifyLevel | null;
   onLevelChange: (level: SimplifyLevel) => void;
   onSimplify: () => void;
+  onFallbackSimplify: () => void;
+  canFallbackToRule: boolean;
   onCancel: () => void;
   simplifying: boolean;
   progress: { current: number; total: number };
@@ -75,6 +77,8 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
   lockedLevel,
   onLevelChange,
   onSimplify,
+  onFallbackSimplify,
+  canFallbackToRule,
   onCancel,
   simplifying,
   progress,
@@ -123,6 +127,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
               <button
                 type="button"
                 onClick={onCancel}
+                aria-label="Sadeleştirmeyi durdur"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-5 py-2 text-base font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 style={{
                   backgroundColor: 'var(--re-bg)',
@@ -203,7 +208,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
         {simplifying && (
           <div className="mt-4" aria-live="polite">
             <div className="flex justify-between text-sm font-semibold">
-              <span>Cümleler sadeleştiriliyor...</span>
+              <span>Sadeleştirme ilerliyor...</span>
               <span className="re-tabular">
                 {progress.current}/{progress.total} ({pct}%)
               </span>
@@ -223,18 +228,42 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
           </div>
         )}
 
+        {/* Hata + açık "Kural motoruyla dene" seçeneği (sessiz fallback YOK) */}
         {error && (
-          <p
+          <div
             role="alert"
-            className="mt-4 rounded-lg border px-4 py-3 text-sm font-semibold"
+            className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm font-semibold"
             style={{
               backgroundColor: 'var(--re-warn-bg)',
               borderColor: 'var(--re-border)',
               color: 'var(--re-warn)',
             }}
           >
-            {error}
-          </p>
+            <span>{error}</span>
+            {canFallbackToRule && (
+              <button
+                type="button"
+                onClick={onFallbackSimplify}
+                className="min-h-[38px] rounded-lg border px-3.5 py-1.5 text-sm font-semibold cursor-pointer whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--re-bg)',
+                  borderColor: 'var(--re-accent)',
+                  color: 'var(--re-accent)',
+                }}
+              >
+                Kural motoruyla dene
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Uyarılar (ör. kalite modu orijinale dönüş sayısı, tam sadeleştirilemeyen cümle) */}
+        {result && result.warnings && result.warnings.length > 0 && (
+          <ul className="mt-4 space-y-1.5 text-sm" style={{ color: 'var(--re-text-muted)' }}>
+            {result.warnings.map((w, idx) => (
+              <li key={idx}>• {w}</li>
+            ))}
+          </ul>
         )}
 
         {/* Özet Çıktısı */}
@@ -301,10 +330,11 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
             borderColor: 'var(--re-border)',
           }}
         >
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--re-border)' }}>
-            <h3 className="text-lg font-bold">
-              Cümle Hizalı Karşılaştırma
-            </h3>
+          <div
+            className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-3"
+            style={{ borderColor: 'var(--re-border)' }}
+          >
+            <h3 className="text-lg font-bold">Cümle Hizalı Karşılaştırma</h3>
             <span className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
               {result ? `${result.engineLabel} · Seviye ${result.level}` : activeEngineLabel}
             </span>

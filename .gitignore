@@ -1,8 +1,30 @@
+# Bağımlılıklar ve derleme çıktıları
 node_modules/
 build/
 dist/
 coverage/
+
+# Python sanal ortamı ve önbellekler
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Yerel model ve ses dosyaları (USB/kurulum ile edinilir, git'e eklenmez)
+models/*
+!models/.gitkeep
+!models/README.md
+readease/models/*
+!readease/models/.gitkeep
+*.gguf
+*.onnx
+*.onnx.json
+*.sha256
+
+# Yerel veritabanı ve ortam dosyaları
+*.db
+*.sqlite
+*.sqlite3
+.env*
 .DS_Store
 *.log
-.env*
-!.env.example

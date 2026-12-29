@@ -1,5 +1,5 @@
 /**
- * Metin bölme, kelime sayma ve parçalama yardımcıları.
+ * Metin bölme, paragraf koruma, kelime sayma ve parçalama yardımcıları.
  */
 
 const ABBREVIATIONS = new Set([
@@ -21,6 +21,18 @@ export function countWords(text: string): number {
   const cleaned = text.trim();
   if (!cleaned) return 0;
   return cleaned.split(/\s+/).filter(Boolean).length;
+}
+
+/**
+ * Metni çift satır sonlarına göre paragraflara ayırır.
+ */
+export function splitIntoParagraphs(text: string): string[] {
+  const normalized = text.replace(/\r\n/g, '\n').trim();
+  if (!normalized) return [];
+  return normalized
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
 }
 
 /**
@@ -56,6 +68,32 @@ export function splitIntoSentences(text: string): string[] {
   }
 
   return sentences;
+}
+
+/**
+ * Paragraf yapısını ve düzleştirilmiş cümle indekslerini birlikte döndürür.
+ * Böylece TTS vurgusu ile paragraf görünümü tam hizalı kalır.
+ */
+export function splitIntoParagraphSentences(text: string): {
+  paragraphs: Array<{ paragraphIndex: number; startSentenceIndex: number; sentences: string[] }>;
+  allSentences: string[];
+} {
+  const rawParagraphs = splitIntoParagraphs(text);
+  const paragraphs: Array<{ paragraphIndex: number; startSentenceIndex: number; sentences: string[] }> = [];
+  const allSentences: string[] = [];
+
+  rawParagraphs.forEach((para, pIdx) => {
+    const sents = splitIntoSentences(para);
+    if (sents.length === 0) return;
+    paragraphs.push({
+      paragraphIndex: pIdx,
+      startSentenceIndex: allSentences.length,
+      sentences: sents,
+    });
+    allSentences.push(...sents);
+  });
+
+  return { paragraphs, allSentences };
 }
 
 /**

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Pause, Play, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Download, Play, RotateCcw } from 'lucide-react';
 import { buildAnonymousCsv, calculateWpm, useReadEaseStore } from '../store';
 import { countWords } from '../lib/textUtils';
 
@@ -13,15 +13,24 @@ export const MetricsPanel: React.FC = () => {
   const {
     settings,
     sessions,
-    activeSeconds,
-    timerRunning,
-    setTimerRunning,
+    readingState,
+    readingSeconds,
+    completedReadingSeconds,
+    listeningSeconds,
+    startReading,
+    finishReading,
     resetActiveTimer,
     activeTextContent,
+    localModelInfo,
   } = useReadEaseStore();
 
+  const effectiveSeconds =
+    readingState === 'finished' && completedReadingSeconds !== null
+      ? completedReadingSeconds
+      : readingSeconds;
+
   const currentWords = countWords(activeTextContent);
-  const currentWpm = calculateWpm(currentWords, activeSeconds);
+  const currentWpm = calculateWpm(currentWords, effectiveSeconds);
 
   const avgWpm =
     sessions.length > 0
@@ -43,8 +52,20 @@ export const MetricsPanel: React.FC = () => {
       ? (ratedSessions.reduce((acc, s) => acc + (s.memnuniyet ?? 0), 0) / ratedSessions.length).toFixed(1)
       : '—';
 
-  const handleDownloadCsv = () => {
-    const csv = buildAnonymousCsv(sessions);
+  const handleDownloadCsv = async () => {
+    let csv = buildAnonymousCsv(sessions);
+    // B5: Yerel backend bağlıysa SQLite CSV endpoint'ini tercih et (aynı 13 kolonlu şema)
+    if (localModelInfo.connected) {
+      try {
+        const res = await fetch(`${settings.backendUrl.replace(/\/$/, '')}/api/sessions/csv`);
+        if (res.ok) {
+          csv = await res.text();
+        }
+      } catch {
+        // Yerel CSV ile devam et
+      }
+    }
+
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -68,7 +89,7 @@ export const MetricsPanel: React.FC = () => {
 
         <button
           type="button"
-          onClick={handleDownloadCsv}
+          onClick={() => void handleDownloadCsv()}
           disabled={sessions.length === 0}
           className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-base font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
           style={{
@@ -82,10 +103,7 @@ export const MetricsPanel: React.FC = () => {
       </section>
 
       {/* Aktif Oturum ve Özet Metrikler */}
-      <section
-        aria-label="Canlı Ölçüm Özeti"
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      <section aria-label="Canlı Ölçüm Özeti" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div
           className="rounded-xl border p-5"
           style={{
@@ -94,32 +112,42 @@ export const MetricsPanel: React.FC = () => {
           }}
         >
           <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
-            Aktif Okuma Süresi
+            Geçerli Okuma Süresi
           </p>
-          <p className="mt-1 text-2xl font-bold re-tabular">{formatDuration(activeSeconds)}</p>
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTimerRunning(!timerRunning)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer"
-              style={{
-                backgroundColor: 'var(--re-bg)',
-                borderColor: 'var(--re-border)',
-                color: 'var(--re-text)',
-              }}
-            >
-              {timerRunning ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Duraklat</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Devam</span>
-                </>
-              )}
-            </button>
+          <p className="mt-1 text-2xl font-bold re-tabular">{formatDuration(effectiveSeconds)}</p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            Dinleme süresi (ayrı): {formatDuration(listeningSeconds)}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {readingState !== 'reading' ? (
+              <button
+                type="button"
+                onClick={startReading}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--re-bg)',
+                  borderColor: 'var(--re-border)',
+                  color: 'var(--re-text)',
+                }}
+              >
+                <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Başlat</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={finishReading}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--re-bg)',
+                  borderColor: 'var(--re-success)',
+                  color: 'var(--re-success)',
+                }}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Bitir</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={resetActiveTimer}
@@ -146,7 +174,9 @@ export const MetricsPanel: React.FC = () => {
           <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
             Okuma Hızı (WPM)
           </p>
-          <p className="mt-1 text-2xl font-bold re-tabular">{sessions.length > 0 ? avgWpm : currentWpm} k/dk</p>
+          <p className="mt-1 text-2xl font-bold re-tabular">
+            {sessions.length > 0 ? avgWpm : currentWpm} k/dk
+          </p>
           <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
             Anlık metin: {currentWords} kelime
           </p>
@@ -184,7 +214,7 @@ export const MetricsPanel: React.FC = () => {
             {avgSatisfaction === '—' ? '—' : `${avgSatisfaction} / 5`}
           </p>
           <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            Sekme kaybında süre duraklar
+            TTS dinlerken ve diğer sekmelerde duraklar
           </p>
         </div>
       </section>
@@ -200,7 +230,7 @@ export const MetricsPanel: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-lg font-bold">Oturum Geçmişi</h2>
           <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            CSV kolonları: ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet
+            CSV (13 kolon): ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam
           </span>
         </div>
 
@@ -210,7 +240,7 @@ export const MetricsPanel: React.FC = () => {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b" style={{ borderColor: 'var(--re-border)', color: 'var(--re-text-muted)' }}>
                   <th className="py-2.5 pr-3 font-semibold">Öğrenci</th>
@@ -220,7 +250,8 @@ export const MetricsPanel: React.FC = () => {
                   <th className="py-2.5 pr-3 font-semibold">Süre</th>
                   <th className="py-2.5 pr-3 font-semibold">WPM</th>
                   <th className="py-2.5 pr-3 font-semibold">Quiz</th>
-                  <th className="py-2.5 font-semibold">Memnuniyet</th>
+                  <th className="py-2.5 pr-3 font-semibold">Memnuniyet</th>
+                  <th className="py-2.5 font-semibold">Ölçüm</th>
                 </tr>
               </thead>
               <tbody>
@@ -235,7 +266,8 @@ export const MetricsPanel: React.FC = () => {
                     <td className="py-3 pr-3 re-tabular">
                       {s.quiz_dogru}/{s.quiz_toplam}
                     </td>
-                    <td className="py-3 re-tabular">{s.memnuniyet ? `${s.memnuniyet}/5` : '—'}</td>
+                    <td className="py-3 pr-3 re-tabular">{s.memnuniyet ? `${s.memnuniyet}/5` : '—'}</td>
+                    <td className="py-3 re-tabular">{s.olcum_tamam === 1 ? 'Tam' : 'Yaklaşık'}</td>
                   </tr>
                 ))}
               </tbody>

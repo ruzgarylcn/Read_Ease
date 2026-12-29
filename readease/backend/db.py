@@ -32,7 +32,8 @@ def init_db(db_path: Path = DB_PATH) -> None:
                 wpm INTEGER NOT NULL,
                 quiz_dogru INTEGER NOT NULL,
                 quiz_toplam INTEGER NOT NULL,
-                memnuniyet INTEGER
+                memnuniyet INTEGER,
+                olcum_tamam INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS library_texts (
@@ -52,6 +53,12 @@ def init_db(db_path: Path = DB_PATH) -> None:
             );
             """
         )
+        # Eski veritabanları için güvenli kolon göçü
+        existing_cols = {
+            row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
+        }
+        if "olcum_tamam" not in existing_cols:
+            conn.execute("ALTER TABLE sessions ADD COLUMN olcum_tamam INTEGER NOT NULL DEFAULT 0")
         conn.commit()
 
 
@@ -60,8 +67,8 @@ def save_session(row: dict[str, Any], db_path: Path = DB_PATH) -> None:
         conn.execute(
             """
             INSERT OR REPLACE INTO sessions
-            (oturum_id, ogrenci_kodu, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (oturum_id, ogrenci_kodu, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 row["oturum_id"],
@@ -76,6 +83,7 @@ def save_session(row: dict[str, Any], db_path: Path = DB_PATH) -> None:
                 row["quiz_dogru"],
                 row["quiz_toplam"],
                 row.get("memnuniyet"),
+                1 if row.get("olcum_tamam") == 1 else 0,
             ),
         )
         conn.commit()

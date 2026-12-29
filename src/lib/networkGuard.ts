@@ -37,7 +37,10 @@ export function installNetworkGuard(): void {
   installed = true;
 
   const originalFetch = window.fetch.bind(window);
-  window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const guardedFetch: typeof window.fetch = async (
+    input: RequestInfo | URL,
+    init?: RequestInit
+  ): Promise<Response> => {
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (!isAllowedLocalUrl(urlStr)) {
       blockedCount += 1;
@@ -57,31 +60,65 @@ export function installNetworkGuard(): void {
     return originalFetch(input, init);
   };
 
-  const originalOpen = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (
-    this: XMLHttpRequest,
-    method: string,
-    url: string | URL,
-    async?: boolean,
-    username?: string | null,
-    password?: string | null
-  ) {
-    const urlStr = typeof url === 'string' ? url : url.href;
-    if (!isAllowedLocalUrl(urlStr)) {
-      blockedCount += 1;
-      blockedLog = [
-        {
-          url: urlStr,
-          method,
-          timestamp: new Date().toISOString(),
-        },
-        ...blockedLog.slice(0, 19),
-      ];
-      emit();
-      throw new Error('ReadEase gizlilik kalkanı dış ağ isteğini engelledi.');
+  // window.fetch yalnızca getter olarak tanımlıysa (ör. korumalı önizleme/iframe ortamı)
+  // doğrudan atama TypeError fırlatır; Object.defineProperty ile güvenli şekilde gölgele.
+  try {
+    const fetchDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+    if (!fetchDesc || fetchDesc.configurable) {
+      Object.defineProperty(window, 'fetch', {
+        value: guardedFetch,
+        writable: true,
+        configurable: true,
+        enumerable: fetchDesc?.enumerable ?? true,
+      });
+    } else if (fetchDesc.writable) {
+      window.fetch = guardedFetch;
     }
-    return originalOpen.call(this, method, url, async ?? true, username ?? null, password ?? null);
-  };
+  } catch {
+    // Salt okunur/yapılandırılamaz sandbox ortamında açılışı çökertme; CSP ve XHR koruması sürer.
+  }
+
+  try {
+    const originalOpen = XMLHttpRequest.prototype.open;
+    const guardedOpen = function (
+      this: XMLHttpRequest,
+      method: string,
+      url: string | URL,
+      async?: boolean,
+      username?: string | null,
+      password?: string | null
+    ) {
+      const urlStr = typeof url === 'string' ? url : url.href;
+      if (!isAllowedLocalUrl(urlStr)) {
+        blockedCount += 1;
+        blockedLog = [
+          {
+            url: urlStr,
+            method,
+            timestamp: new Date().toISOString(),
+          },
+          ...blockedLog.slice(0, 19),
+        ];
+        emit();
+        throw new Error('ReadEase gizlilik kalkanı dış ağ isteğini engelledi.');
+      }
+      return originalOpen.call(this, method, url, async ?? true, username ?? null, password ?? null);
+    };
+
+    const openDesc = Object.getOwnPropertyDescriptor(XMLHttpRequest.prototype, 'open');
+    if (!openDesc || openDesc.configurable) {
+      Object.defineProperty(XMLHttpRequest.prototype, 'open', {
+        value: guardedOpen,
+        writable: true,
+        configurable: true,
+        enumerable: openDesc?.enumerable ?? true,
+      });
+    } else if (openDesc.writable) {
+      XMLHttpRequest.prototype.open = guardedOpen;
+    }
+  } catch {
+    // Yapılandırılamaz XHR prototipinde açılışı çökertme.
+  }
 }
 
 export function getBlockedCount(): number {

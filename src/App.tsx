@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { useReadEaseStore } from './store';
 import { AppView } from './lib/types';
+import { probeLocalBackend } from './lib/api';
 import { ReaderView } from './components/ReaderView';
 import { QuizPanel } from './components/QuizPanel';
 import { MetricsPanel } from './components/MetricsPanel';
@@ -22,14 +23,33 @@ export default function App() {
   const {
     activeView,
     setActiveView,
+    settingsOpen,
     setSettingsOpen,
     settings,
     localModelInfo,
-    tickActiveSecond,
-    setTimerRunning,
+    setLocalModelInfo,
+    updateSettings,
+    readingState,
+    ttsPlaying,
+    tickReadingSecond,
+    tickListeningSecond,
   } = useReadEaseStore();
 
   const lastActivityRef = useRef<number>(Date.now());
+  const settingsBtnRef = useRef<HTMLButtonElement | null>(null);
+  const probedOnceRef = useRef<boolean>(false);
+
+  // B4: Açılışta bir kez sessizce yerel arka uç yokla (1.8 sn zaman aşımı)
+  useEffect(() => {
+    if (probedOnceRef.current) return;
+    probedOnceRef.current = true;
+    void probeLocalBackend(settings.backendUrl).then((info) => {
+      setLocalModelInfo(info);
+      if (info.connected) {
+        updateSettings({ preferLocalBackend: true });
+      }
+    });
+  }, [settings.backendUrl, setLocalModelInfo, updateSettings]);
 
   // Tema değişkenlerini <html> üzerinde uygula
   useEffect(() => {
@@ -48,52 +68,44 @@ export default function App() {
     }
   }, [settings.theme]);
 
-  // Aktif okuma süresi: sekme odak kaybı veya 30 sn hareketsizlikte duraklar
+  // A4: Geçerli okuma süresi yalnızca belirtilen tüm koşullar sağlanırken artar.
   useEffect(() => {
     const markActive = () => {
       lastActivityRef.current = Date.now();
-      if (!document.hidden) {
-        setTimerRunning(true);
-      }
-    };
-
-    const onVisibility = () => {
-      if (document.hidden) {
-        setTimerRunning(false);
-      } else {
-        lastActivityRef.current = Date.now();
-        setTimerRunning(true);
-      }
     };
 
     const events = ['mousemove', 'keydown', 'scroll', 'touchstart', 'pointerdown'];
     events.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
-    document.addEventListener('visibilitychange', onVisibility);
 
     const interval = window.setInterval(() => {
-      if (document.hidden) {
-        setTimerRunning(false);
+      if (ttsPlaying && !document.hidden) {
+        tickListeningSecond();
         return;
       }
-      const idleMs = Date.now() - lastActivityRef.current;
-      if (idleMs >= 30000) {
-        setTimerRunning(false);
-        return;
+
+      const isActive = Date.now() - lastActivityRef.current < 30000;
+      if (
+        readingState === 'reading' &&
+        activeView === 'read' &&
+        !document.hidden &&
+        !settingsOpen &&
+        !ttsPlaying &&
+        isActive
+      ) {
+        tickReadingSecond();
       }
-      tickActiveSecond();
     }, 1000);
 
     return () => {
       events.forEach((evt) => window.removeEventListener(evt, markActive));
-      document.removeEventListener('visibilitychange', onVisibility);
       window.clearInterval(interval);
     };
-  }, [tickActiveSecond, setTimerRunning]);
+  }, [readingState, activeView, settingsOpen, ttsPlaying, tickReadingSecond, tickListeningSecond]);
 
-  const activeEngineLabel =
-    settings.preferLocalBackend && localModelInfo.connected
-      ? 'Yerel LLM bağlı'
-      : 'Kural motoru (önizleme)';
+  const usingLocalLlm = settings.preferLocalBackend && localModelInfo.connected;
+  const activeEngineLabel = usingLocalLlm
+    ? localModelInfo.engineName
+    : 'Kural motoru (önizleme)';
 
   return (
     <div
@@ -116,7 +128,6 @@ export default function App() {
         }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:gap-8 sm:px-6">
-          {/* Bölge 1: Tek satır marka adı */}
           <button
             type="button"
             onClick={() => setActiveView('read')}
@@ -126,7 +137,6 @@ export default function App() {
             ReadEase
           </button>
 
-          {/* Bölge 2: 5 sade tek satır gezinme bağlantısı */}
           <nav aria-label="Ana Gezinme" className="flex items-center gap-1 overflow-x-auto sm:gap-5">
             {NAV_ITEMS.map((item) => {
               const active = activeView === item.id;
@@ -148,11 +158,12 @@ export default function App() {
             })}
           </nav>
 
-          {/* Bölge 3: Tek birincil eylem */}
           <div className="shrink-0">
             <button
+              ref={settingsBtnRef}
               type="button"
               onClick={() => setSettingsOpen(true)}
+              aria-label="Okuma ayarlarını aç"
               className="inline-flex min-h-[40px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               style={{
                 backgroundColor: 'var(--re-accent)',
@@ -166,9 +177,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* Çalışma Alanı */}
       <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {/* Dürüst aktif motor bilgisi şeridi (sade metin, kapsül yok) */}
         <div
           className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"
           style={{ borderColor: 'var(--re-border)', color: 'var(--re-text-muted)' }}
@@ -198,7 +207,7 @@ export default function App() {
         </div>
       </footer>
 
-      <SettingsDrawer />
+      <SettingsDrawer returnFocusRef={settingsBtnRef} />
       <OfflineIndicator />
     </div>
   );

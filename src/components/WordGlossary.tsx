@@ -19,19 +19,44 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
   canSpeak,
   ttsNotice,
 }) => {
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!definition && !loading) return;
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
     closeBtnRef.current?.focus();
 
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         onClose();
+        return;
+      }
+      // Basit focus trap
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      prevFocusRef.current?.focus();
+    };
   }, [definition, loading, onClose]);
 
   if (!definition && !loading) return null;
@@ -45,6 +70,7 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Kelime Sözlüğü"
@@ -72,6 +98,7 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
             ref={closeBtnRef}
             type="button"
             onClick={onClose}
+            aria-label="Sözlük penceresini kapat"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-surface)',
@@ -118,6 +145,7 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
               <button
                 type="button"
                 onClick={() => onSpeak(`${definition.word}. ${definition.meaning}`)}
+                aria-label="Kelime anlamını dinle"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-base font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 style={{
                   backgroundColor: 'var(--re-accent)',

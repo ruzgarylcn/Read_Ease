@@ -20,6 +20,27 @@ def compute_sha256(file_path: Path) -> str:
     return digest.hexdigest()
 
 
+def resolve_thread_count() -> int:
+    """READEASE_THREADS env öncelikli, ardından fiziksel çekirdek sayısını döndürür."""
+    override = os.environ.get("READEASE_THREADS")
+    if override:
+        try:
+            parsed = int(override)
+            if parsed >= 1:
+                return parsed
+        except ValueError:
+            pass
+    try:
+        import psutil  # type: ignore
+
+        physical = psutil.cpu_count(logical=False)
+        if physical and physical >= 1:
+            return physical
+    except Exception:
+        pass
+    return max(1, os.cpu_count() or 4)
+
+
 class LlamaCppEngine(Engine):
     """
     8 GB RAM / 4 çekirdek CPU hedef donanımı için optimize edilmiş GGUF motoru.
@@ -29,7 +50,7 @@ class LlamaCppEngine(Engine):
     def __init__(self, model_path: str | Path, n_ctx: int = 4096) -> None:
         self.model_path = Path(model_path)
         self.n_ctx = n_ctx
-        self.n_threads = max(1, (os.cpu_count() or 4) // 2)
+        self.n_threads = resolve_thread_count()
         self.name = "llama-cpp"
         self.model_name = self.model_path.name
         self.sha256 = ""
@@ -50,6 +71,8 @@ class LlamaCppEngine(Engine):
         from llama_cpp import Llama  # type: ignore
 
         with self._lock:
+            if self._llm is not None:
+                return
             self._llm = Llama(
                 model_path=str(self.model_path),
                 n_ctx=self.n_ctx,
@@ -72,15 +95,37 @@ class LlamaCppEngine(Engine):
         self,
         system_prompt: str,
         user_prompt: str,
-        max_tokens: int = 1024,
+        max_tokens: int = 2048,
         temperature: float = 0.3,
         top_p: float = 0.9,
         stop: Optional[list[str]] = None,
     ) -> str:
+        # B2: generate() stream_generate üzerinden yürür; böylece /api/cancel her iki yolu da keser.
+        parts: list[str] = []
+        for token in self.stream_generate(
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            top_p=top_p,
+            stop=stop,
+        ):
+            parts.append(token)
+        return "".join(parts)
+
+    def stream_generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        max_tokens: int = 2048,
+        temperature: float = 0.3,
+        top_p: float = 0.9,
+        stop: Optional[list[str]] = None,
+    ) -> Iterator[str]:
         self.load()
         self._cancel_event.clear()
         with self._lock:
-            response = self._llm.create_chat_completion(
+            stream = self._llm.create_chat_completion(
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
@@ -89,33 +134,12 @@ class LlamaCppEngine(Engine):
                 temperature=temperature,
                 top_p=top_p,
                 stop=stop,
+                stream=True,
             )
-        return response["choices"][0]["message"]["content"]
-
-    def stream_generate(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        max_tokens: int = 1024,
-        temperature: float = 0.3,
-        top_p: float = 0.9,
-    ) -> Iterator[str]:
-        self.load()
-        self._cancel_event.clear()
-        stream = self._llm.create_chat_completion(
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            max_tokens=max_tokens,
-            temperature=temperature,
-            top_p=top_p,
-            stream=True,
-        )
-        for chunk in stream:
-            if self._cancel_event.is_set():
-                break
-            delta = chunk["choices"][0].get("delta", {})
-            token = delta.get("content")
-            if token:
-                yield token
+            for chunk in stream:
+                if self._cancel_event.is_set():
+                    break
+                delta = chunk["choices"][0].get("delta", {})
+                token = delta.get("content")
+                if token:
+                    yield token

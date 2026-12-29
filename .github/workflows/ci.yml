@@ -1,0 +1,57 @@
+name: ReadEase CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  frontend:
+    name: Frontend (Lint, Test & Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıkları yükle
+        run: npm ci
+
+      - name: TypeScript kontrolü
+        run: npm run lint
+
+      - name: TypeScript birim testleri
+        run: npm test
+
+      - name: Üretim derlemesi ve CSP doğrulama
+        run: |
+          npm run build
+          if grep -Eq "script-src[^;]*'unsafe-inline'" dist/index.html; then
+            echo "HATA: Üretim dist/index.html script-src içinde 'unsafe-inline' kaldı!"
+            exit 1
+          fi
+
+  backend:
+    name: Backend (Python 3.11 Core Tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python 3.11 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: readease/backend/requirements-core.txt
+
+      - name: Çekirdek bağımlılıkları kur (C++ derlemesi yok)
+        run: pip install -r readease/backend/requirements-core.txt
+
+      - name: Pytest çalıştır
+        run: pytest readease/tests -q

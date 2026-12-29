@@ -23,6 +23,7 @@ interface TtsPlayerProps {
   activeSentenceIndex: number | null;
   onSentenceChange: (index: number | null) => void;
   onWordCharChange: (charIndex: number | null) => void;
+  onPlayingChange?: (playing: boolean) => void;
   onStatusChange?: (message: string | null) => void;
 }
 
@@ -35,6 +36,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
   activeSentenceIndex,
   onSentenceChange,
   onWordCharChange,
+  onPlayingChange,
   onStatusChange,
 }) => {
   const [localVoices, setLocalVoices] = useState<LocalVoiceInfo[]>([]);
@@ -45,9 +47,26 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
   const [warning, setWarning] = useState<string | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const objectUrlRef = useRef<string | null>(null);
+  const prefetchCacheRef = useRef<Map<number, string>>(new Map());
+  const prefetchInFlightRef = useRef<Set<number>>(new Set());
   const playingIndexRef = useRef<number>(0);
   const cancelledRef = useRef<boolean>(false);
+
+  const clearPrefetchCache = useCallback(() => {
+    for (const url of prefetchCacheRef.current.values()) {
+      URL.revokeObjectURL(url);
+    }
+    prefetchCacheRef.current.clear();
+    prefetchInFlightRef.current.clear();
+  }, []);
+
+  const setPlayingState = useCallback(
+    (playing: boolean) => {
+      setIsPlaying(playing);
+      onPlayingChange?.(playing);
+    },
+    [onPlayingChange]
+  );
 
   const refreshVoices = useCallback(() => {
     const found = getLocalTurkishVoices();
@@ -79,18 +98,45 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
     return () => {
       cancelledRef.current = true;
       stopAllSpeech(audioRef.current);
-      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      clearPrefetchCache();
+      onPlayingChange?.(false);
     };
-  }, []);
+  }, [clearPrefetchCache, onPlayingChange]);
 
   const stopPlayback = useCallback(() => {
     cancelledRef.current = true;
     stopAllSpeech(audioRef.current);
-    setIsPlaying(false);
+    clearPrefetchCache();
+    setPlayingState(false);
     setIsPaused(false);
     onSentenceChange(null);
     onWordCharChange(null);
-  }, [onSentenceChange, onWordCharChange]);
+  }, [clearPrefetchCache, setPlayingState, onSentenceChange, onWordCharChange]);
+
+  // C5: Piper yolunda en fazla 1 cümle ileriden önbellekleme (boşluksuz geçiş)
+  const prefetchNextSentence = useCallback(
+    (nextIdx: number) => {
+      if (!piperAvailable) return;
+      if (nextIdx < 0 || nextIdx >= sentences.length) return;
+      if (prefetchCacheRef.current.has(nextIdx) || prefetchInFlightRef.current.has(nextIdx)) return;
+
+      prefetchInFlightRef.current.add(nextIdx);
+      void requestPiperWav(backendUrl, sentences[nextIdx], rate)
+        .then((url) => {
+          prefetchInFlightRef.current.delete(nextIdx);
+          if (!url) return;
+          if (cancelledRef.current) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          prefetchCacheRef.current.set(nextIdx, url);
+        })
+        .catch(() => {
+          prefetchInFlightRef.current.delete(nextIdx);
+        });
+    },
+    [piperAvailable, sentences, backendUrl, rate]
+  );
 
   const speakSentenceAt = useCallback(
     async (idx: number) => {
@@ -105,7 +151,8 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
       onWordCharChange(null);
 
       const sentence = sentences[idx];
-      const chosenVoice = localVoices.find((v) => v.name === selectedVoiceName)?.voice ?? localVoices[0]?.voice;
+      const chosenVoice =
+        localVoices.find((v) => v.name === selectedVoiceName)?.voice ?? localVoices[0]?.voice;
 
       // Öncelik 1: SADECE localService === true olan yerel Türkçe ses (bulut sesi ASLA çağrılmaz)
       if (chosenVoice && typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -117,7 +164,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
 
         setModeLabel(`Yerel ses: ${chosenVoice.name}`);
         setWarning(null);
-        setIsPlaying(true);
+        setPlayingState(true);
         setIsPaused(false);
 
         utterance.onboundary = (event) => {
@@ -145,25 +192,40 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
         return;
       }
 
-      // Öncelik 2: Yerel backend varsa Piper TTS (tr_TR-dfki-medium) WAV fallback
+      // Öncelik 2: Yerel Piper TTS (tr_TR-dfki-medium) WAV + 1 cümle ahead prefetch
       if (piperAvailable) {
         setModeLabel('Yerel Piper TTS (cümle vurgulu)');
-        setIsPlaying(true);
+        setPlayingState(true);
         setIsPaused(false);
-        const wavUrl = await requestPiperWav(backendUrl, sentence, rate);
-        if (cancelledRef.current) return;
+
+        let wavUrl = prefetchCacheRef.current.get(idx) ?? null;
+        if (wavUrl) {
+          prefetchCacheRef.current.delete(idx);
+        } else {
+          wavUrl = await requestPiperWav(backendUrl, sentence, rate);
+        }
+
+        if (cancelledRef.current) {
+          if (wavUrl) URL.revokeObjectURL(wavUrl);
+          return;
+        }
         if (!wavUrl) {
           stopPlayback();
           setWarning('Bu cihazda yerel Türkçe ses bulunamadı');
           return;
         }
-        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = wavUrl;
+
         const audio = audioRef.current ?? new Audio();
         audioRef.current = audio;
-        audio.src = wavUrl;
-        audio.playbackRate = rate;
+        const currentUrl = wavUrl;
+        audio.src = currentUrl;
+        audio.playbackRate = 1.0;
+
+        // Bir sonraki cümleyi arka planda hazırla
+        prefetchNextSentence(idx + 1);
+
         audio.onended = () => {
+          URL.revokeObjectURL(currentUrl);
           if (cancelledRef.current) return;
           if (idx + 1 < sentences.length) {
             void speakSentenceAt(idx + 1);
@@ -172,6 +234,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
           }
         };
         await audio.play().catch(() => {
+          URL.revokeObjectURL(currentUrl);
           stopPlayback();
           setWarning('Ses oynatılamadı, tekrar deneyelim.');
         });
@@ -183,7 +246,19 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
       setModeLabel('');
       stopPlayback();
     },
-    [sentences, localVoices, selectedVoiceName, rate, piperAvailable, backendUrl, onSentenceChange, onWordCharChange, stopPlayback]
+    [
+      sentences,
+      localVoices,
+      selectedVoiceName,
+      rate,
+      piperAvailable,
+      backendUrl,
+      onSentenceChange,
+      onWordCharChange,
+      setPlayingState,
+      stopPlayback,
+      prefetchNextSentence,
+    ]
   );
 
   const handlePlayOrResume = () => {
@@ -192,14 +267,14 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
     if (isPaused && localVoices.length > 0 && 'speechSynthesis' in window) {
       window.speechSynthesis.resume();
       setIsPaused(false);
-      setIsPlaying(true);
+      setPlayingState(true);
       return;
     }
 
     if (isPaused && audioRef.current) {
       void audioRef.current.play();
       setIsPaused(false);
-      setIsPlaying(true);
+      setPlayingState(true);
       return;
     }
 
@@ -211,13 +286,13 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
     if (localVoices.length > 0 && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
       window.speechSynthesis.pause();
       setIsPaused(true);
-      setIsPlaying(false);
+      setPlayingState(false);
       return;
     }
     if (audioRef.current && !audioRef.current.paused) {
       audioRef.current.pause();
       setIsPaused(true);
-      setIsPlaying(false);
+      setPlayingState(false);
     }
   };
 
@@ -256,6 +331,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
             type="button"
             onClick={handlePrev}
             disabled={sentences.length === 0}
+            aria-label="Önceki cümleyi oku"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-bg)',
@@ -272,6 +348,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
               type="button"
               onClick={handlePlayOrResume}
               disabled={sentences.length === 0}
+              aria-label={isPaused ? 'Seslendirmeye devam et' : 'Metni dinle'}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--re-accent)',
@@ -285,6 +362,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
             <button
               type="button"
               onClick={handlePause}
+              aria-label="Seslendirmeyi duraklat"
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--re-accent)',
@@ -300,6 +378,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
             type="button"
             onClick={stopPlayback}
             disabled={!isPlaying && !isPaused}
+            aria-label="Seslendirmeyi durdur"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-bg)',
@@ -315,6 +394,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
             type="button"
             onClick={handleNext}
             disabled={sentences.length === 0}
+            aria-label="Sonraki cümleyi oku"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-semibold cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-bg)',
@@ -368,7 +448,7 @@ export const TtsPlayer: React.FC<TtsPlayerProps> = ({
         )}
 
         <span className="text-sm" style={{ color: 'var(--re-text-muted)' }}>
-          Yalnızca cihaz içi sesler listelenir (bulut sesleri kapalıdır).
+          Hız, sonraki cümlede geçerli olur. · Yalnızca yerel sesler kullanılır.
         </span>
       </div>
 

@@ -14,6 +14,10 @@ export type AppView = 'read' | 'quiz' | 'metrics' | 'teacher' | 'privacy';
 
 export type EngineMode = 'rule-fallback' | 'local-llm';
 
+export type ReadingState = 'idle' | 'reading' | 'finished';
+
+export type QuizQuestionKind = 'comprehension' | 'fill-in-blank';
+
 export interface ReaderSettings {
   theme: ThemeId;
   fontFamily: FontId;
@@ -93,6 +97,7 @@ export interface QuizData {
   sourceTextId: string;
   sourceMode: 'orijinal' | 'sade';
   engine: EngineMode;
+  questionKind: QuizQuestionKind;
 }
 
 export interface ReadingSession {
@@ -109,6 +114,7 @@ export interface ReadingSession {
   quiz_dogru: number;
   quiz_toplam: number;
   memnuniyet: number | null;
+  olcum_tamam: 0 | 1;
 }
 
 export interface LocalModelInfo {

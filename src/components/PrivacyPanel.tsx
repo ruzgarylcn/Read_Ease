@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { subscribeNetworkGuard } from '../lib/networkGuard';
 import { probeLocalBackend } from '../lib/api';
@@ -21,6 +21,10 @@ export const PrivacyPanel: React.FC = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletedMsg, setDeletedMsg] = useState(false);
 
+  const deleteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const confirmBoxRef = useRef<HTMLDivElement | null>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+
   const vectors = verifySyllabifyVectors();
 
   useEffect(() => {
@@ -29,6 +33,39 @@ export const PrivacyPanel: React.FC = () => {
       setBlockedLog(log);
     });
   }, []);
+
+  // C3: Silme onay kutusunda focus trap, Esc ve odak iadesi
+  useEffect(() => {
+    if (!confirmDelete) return;
+    cancelBtnRef.current?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setConfirmDelete(false);
+        return;
+      }
+      if (e.key === 'Tab' && confirmBoxRef.current) {
+        const focusables = confirmBoxRef.current.querySelectorAll<HTMLElement>('button:not([disabled])');
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      deleteTriggerRef.current?.focus();
+    };
+  }, [confirmDelete]);
 
   const handleProbeBackend = async () => {
     setProbing(true);
@@ -41,8 +78,8 @@ export const PrivacyPanel: React.FC = () => {
     }
   };
 
-  const handleConfirmDelete = () => {
-    clearAllData();
+  const handleConfirmDelete = async () => {
+    await clearAllData();
     setConfirmDelete(false);
     setDeletedMsg(true);
   };
@@ -56,7 +93,6 @@ export const PrivacyPanel: React.FC = () => {
         <h1 className="mt-1 text-2xl font-bold sm:text-3xl">Gizlilik ve Yerel Motor Paneli</h1>
       </section>
 
-      {/* Canlı Sayaç + Aktif Motor */}
       <section className="grid gap-4 md:grid-cols-2">
         <div
           className="rounded-xl border p-6"
@@ -102,7 +138,7 @@ export const PrivacyPanel: React.FC = () => {
             <div>
               <dt className="font-semibold" style={{ color: 'var(--re-text-muted)' }}>Aktif motor</dt>
               <dd className="text-base font-bold">
-                {localModelInfo.connected ? 'Yerel LLM bağlı' : 'Kural motoru (önizleme)'}
+                {localModelInfo.connected ? localModelInfo.engineName : 'Kural motoru (önizleme)'}
               </dd>
             </div>
             <div>
@@ -149,7 +185,6 @@ export const PrivacyPanel: React.FC = () => {
         </div>
       </section>
 
-      {/* Türkçe Heceleyici Doğrulama Vektörleri */}
       <section
         className="rounded-xl border p-6"
         style={{ backgroundColor: 'var(--re-bg)', borderColor: 'var(--re-border)' }}
@@ -182,19 +217,20 @@ export const PrivacyPanel: React.FC = () => {
         </div>
       </section>
 
-      {/* Tüm Verileri Sil */}
       <section
         className="rounded-xl border p-6"
         style={{ backgroundColor: 'var(--re-surface)', borderColor: 'var(--re-border)' }}
       >
         <h2 className="text-lg font-bold">Tüm Verileri Sil</h2>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
-          Bu cihazdaki tüm oturum kayıtlarını, özel metinleri, quiz sonuçlarını ve ayarları kalıcı olarak temizler.
+          Bu cihazdaki tüm oturum kayıtlarını, özel metinleri, quiz sonuçlarını, SQLite veritabanını
+          ve önbellekleri kalıcı olarak temizler. Uygulama kabuğu çevrimdışı çalışmaya devam eder.
         </p>
 
         {!confirmDelete ? (
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button
+              ref={deleteTriggerRef}
               type="button"
               onClick={() => {
                 setConfirmDelete(true);
@@ -212,12 +248,13 @@ export const PrivacyPanel: React.FC = () => {
             </button>
             {deletedMsg && (
               <span className="text-sm font-semibold" style={{ color: 'var(--re-success)' }}>
-                Tüm yerel veriler temizlendi.
+                Tüm yerel veriler ve önbellekler temizlendi.
               </span>
             )}
           </div>
         ) : (
           <div
+            ref={confirmBoxRef}
             role="alertdialog"
             aria-label="Veri silme onayı"
             className="mt-4 rounded-lg border p-4"
@@ -227,13 +264,14 @@ export const PrivacyPanel: React.FC = () => {
             <div className="mt-3 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={handleConfirmDelete}
+                onClick={() => void handleConfirmDelete()}
                 className="min-h-[42px] rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer"
                 style={{ backgroundColor: 'var(--re-danger)', color: '#FFFFFF' }}
               >
                 Evet, Hepsini Sil
               </button>
               <button
+                ref={cancelBtnRef}
                 type="button"
                 onClick={() => setConfirmDelete(false)}
                 className="min-h-[42px] rounded-lg border px-4 py-2 text-sm font-semibold cursor-pointer"

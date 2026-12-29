@@ -20,6 +20,7 @@ CSV_COLUMNS = [
     "quiz_dogru",
     "quiz_toplam",
     "memnuniyet",
+    "olcum_tamam",
 ]
 
 
@@ -71,10 +72,12 @@ def chunk_text_by_sentences(text: str, min_words: int = 400, max_words: int = 60
 
 
 def build_anonymous_csv(sessions: list[dict[str, Any]]) -> str:
-    """Kişisel veri içermeyen anonim CSV metni üretir."""
+    """Kişisel veri içermeyen 13 kolonlu anonim CSV metni üretir."""
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=CSV_COLUMNS, extrasaction="ignore")
     writer.writeheader()
     for row in sessions:
-        writer.writerow(row)
+        safe_row = dict(row)
+        safe_row["olcum_tamam"] = 1 if row.get("olcum_tamam") == 1 else 0
+        writer.writerow(safe_row)
     return output.getvalue()

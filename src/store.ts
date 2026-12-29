@@ -6,6 +6,7 @@ import {
   QuizData,
   ReaderSettings,
   ReadingSession,
+  ReadingState,
   SimplificationResult,
   SimplifyLevel,
   SummaryResult,
@@ -72,7 +73,10 @@ const initialLibrary: LibraryText[] =
     ? persisted.library
     : SAMPLE_TEXTS;
 const initialSessions: ReadingSession[] = Array.isArray(persisted.sessions)
-  ? persisted.sessions
+  ? persisted.sessions.map((s) => ({
+      ...s,
+      olcum_tamam: s.olcum_tamam === 1 ? 1 : 0,
+    }))
   : [];
 
 export interface ReadEaseState {
@@ -87,22 +91,37 @@ export interface ReadEaseState {
   summary: SummaryResult | null;
   quizData: QuizData | null;
   sessions: ReadingSession[];
-  activeSeconds: number;
-  timerRunning: boolean;
+  // Okuma süresi durum makinesi (A4)
+  readingState: ReadingState;
+  readingSeconds: number;
+  completedReadingSeconds: number | null;
+  listeningSeconds: number;
+  ttsPlaying: boolean;
   localModelInfo: LocalModelInfo;
   teacherUnlocked: boolean;
+  lastSessionSyncNote: string | null;
 
   setActiveView: (view: AppView) => void;
   setSettingsOpen: (open: boolean) => void;
   updateSettings: (partial: Partial<ReaderSettings>) => void;
   selectLibraryText: (id: string) => void;
-  setCustomText: (title: string, content: string, addToLibrary?: boolean, gradeLabel?: string, subject?: string, source?: LibraryText['source']) => void;
+  setCustomText: (
+    title: string,
+    content: string,
+    addToLibrary?: boolean,
+    gradeLabel?: string,
+    subject?: string,
+    source?: LibraryText['source']
+  ) => void;
   deleteLibraryText: (id: string) => void;
   setSimplification: (res: SimplificationResult | null) => void;
   setSummary: (res: SummaryResult | null) => void;
   setQuizData: (quiz: QuizData | null) => void;
-  tickActiveSecond: () => void;
-  setTimerRunning: (running: boolean) => void;
+  startReading: () => void;
+  finishReading: () => void;
+  tickReadingSecond: () => void;
+  tickListeningSecond: () => void;
+  setTtsPlaying: (playing: boolean) => void;
   resetActiveTimer: () => void;
   recordSession: (payload: {
     mod: 'orijinal' | 'sade';
@@ -110,10 +129,10 @@ export interface ReadEaseState {
     quiz_dogru: number;
     quiz_toplam: number;
     memnuniyet: number | null;
-  }) => ReadingSession;
+  }) => Promise<ReadingSession>;
   setLocalModelInfo: (info: LocalModelInfo) => void;
   setTeacherUnlocked: (unlocked: boolean) => void;
-  clearAllData: () => void;
+  clearAllData: () => Promise<void>;
 }
 
 export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
@@ -128,8 +147,11 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
   summary: null,
   quizData: null,
   sessions: initialSessions,
-  activeSeconds: 0,
-  timerRunning: true,
+  readingState: 'idle',
+  readingSeconds: 0,
+  completedReadingSeconds: null,
+  listeningSeconds: 0,
+  ttsPlaying: false,
   localModelInfo: {
     connected: false,
     engineName: 'Kural motoru (önizleme)',
@@ -140,13 +162,13 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
     ramProfile: '8 GB RAM önerisi: Qwen2.5-3B-Instruct Q4_K_M',
   },
   teacherUnlocked: false,
+  lastSessionSyncNote: null,
 
   setActiveView: (activeView) => set({ activeView }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
 
   updateSettings: (partial) => {
     const next = { ...get().settings, ...partial };
-    // Seviye kilidi açıksa seçili seviyeyi kilitli seviyede tut
     if (next.lockedLevel !== null && partial.selectedLevel !== undefined) {
       next.selectedLevel = next.lockedLevel;
     }
@@ -171,7 +193,11 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
       simplification: null,
       summary: null,
       quizData: null,
-      activeSeconds: 0,
+      readingState: 'idle',
+      readingSeconds: 0,
+      completedReadingSeconds: null,
+      listeningSeconds: 0,
+      lastSessionSyncNote: null,
     });
   },
 
@@ -212,7 +238,11 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
       simplification: null,
       summary: null,
       quizData: null,
-      activeSeconds: 0,
+      readingState: 'idle',
+      readingSeconds: 0,
+      completedReadingSeconds: null,
+      listeningSeconds: 0,
+      lastSessionSyncNote: null,
     });
   },
 
@@ -230,19 +260,51 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
   setSimplification: (simplification) => set({ simplification }),
   setSummary: (summary) => set({ summary }),
   setQuizData: (quizData) => set({ quizData }),
-  tickActiveSecond: () => {
-    if (get().timerRunning) {
-      set((state) => ({ activeSeconds: state.activeSeconds + 1 }));
+
+  startReading: () => {
+    const st = get();
+    if (st.readingState === 'finished') {
+      set({ readingState: 'reading', readingSeconds: 0, completedReadingSeconds: null });
+    } else {
+      set({ readingState: 'reading' });
     }
   },
-  setTimerRunning: (timerRunning) => set({ timerRunning }),
-  resetActiveTimer: () => set({ activeSeconds: 0 }),
 
-  recordSession: ({ mod, seviye, quiz_dogru, quiz_toplam, memnuniyet }) => {
+  finishReading: () => {
+    const st = get();
+    set({
+      readingState: 'finished',
+      completedReadingSeconds: st.readingSeconds,
+    });
+  },
+
+  tickReadingSecond: () => {
+    set((state) => ({ readingSeconds: state.readingSeconds + 1 }));
+  },
+
+  tickListeningSecond: () => {
+    set((state) => ({ listeningSeconds: state.listeningSeconds + 1 }));
+  },
+
+  setTtsPlaying: (ttsPlaying) => set({ ttsPlaying }),
+
+  resetActiveTimer: () =>
+    set({
+      readingState: 'idle',
+      readingSeconds: 0,
+      completedReadingSeconds: null,
+      listeningSeconds: 0,
+    }),
+
+  recordSession: async ({ mod, seviye, quiz_dogru, quiz_toplam, memnuniyet }) => {
     const state = get();
     const words = countWords(state.activeTextContent);
-    const sureSn = Math.max(1, state.activeSeconds);
-    const wpm = Math.round(words / (sureSn / 60));
+    const rawSeconds =
+      state.completedReadingSeconds !== null ? state.completedReadingSeconds : state.readingSeconds;
+    const sureSn = Math.max(1, rawSeconds);
+    const wpm = rawSeconds > 0 ? Math.round(words / (sureSn / 60)) : 0;
+    const olcumTamam: 0 | 1 = state.readingState === 'finished' ? 1 : 0;
+
     const entry: ReadingSession = {
       oturum_id: `OTR-${Date.now().toString(36).toUpperCase()}`,
       ogrenci_kodu: state.settings.studentCode.trim() || 'OGR-01',
@@ -257,24 +319,68 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
       quiz_dogru,
       quiz_toplam,
       memnuniyet,
+      olcum_tamam: olcumTamam,
     };
+
     const nextSessions = [entry, ...state.sessions];
     savePersisted({
       settings: state.settings,
       library: state.library,
       sessions: nextSessions,
     });
-    set({ sessions: nextSessions });
+
+    let syncNote: string | null = null;
+    if (state.localModelInfo.connected) {
+      try {
+        const res = await fetch(`${state.settings.backendUrl.replace(/\/$/, '')}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entry),
+        });
+        if (res.ok) {
+          syncNote = 'Oturum yerel cihaza ve SQLite veritabanına kaydedildi.';
+        } else {
+          syncNote = 'Yalnızca yerel kayıt (SQLite senkronu başarısız).';
+        }
+      } catch {
+        syncNote = 'Yalnızca yerel kayıt (sunucuya ulaşılamadı).';
+      }
+    } else {
+      syncNote = 'Yalnızca yerel kayıt.';
+    }
+
+    set({ sessions: nextSessions, lastSessionSyncNote: syncNote });
     return entry;
   },
 
   setLocalModelInfo: (localModelInfo) => set({ localModelInfo }),
   setTeacherUnlocked: (teacherUnlocked) => set({ teacherUnlocked }),
 
-  clearAllData: () => {
+  clearAllData: async () => {
+    const state = get();
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(STORAGE_KEY);
+      // Tüm SW önbelleklerini temizle; SW kaydını kaldırma (uygulama kabuğu çevrimdışı kalmalı).
+      if ('caches' in window) {
+        try {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map((key) => window.caches.delete(key)));
+        } catch {
+          // Cache temizliği başarısız olursa sessizce devam et
+        }
+      }
     }
+
+    if (state.localModelInfo.connected) {
+      try {
+        await fetch(`${state.settings.backendUrl.replace(/\/$/, '')}/api/data`, {
+          method: 'DELETE',
+        });
+      } catch {
+        // Arka uç kapalıysa yerel temizlik yeterlidir
+      }
+    }
+
     set({
       settings: DEFAULT_SETTINGS,
       library: SAMPLE_TEXTS,
@@ -285,19 +391,24 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
       summary: null,
       quizData: null,
       sessions: [],
-      activeSeconds: 0,
+      readingState: 'idle',
+      readingSeconds: 0,
+      completedReadingSeconds: null,
+      listeningSeconds: 0,
+      ttsPlaying: false,
       teacherUnlocked: false,
+      lastSessionSyncNote: null,
     });
   },
 }));
 
 /**
- * Kişisel veri içermeyen anonim CSV çıktısı üretir.
- * Kolonlar: ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet
+ * Kişisel veri içermeyen anonim CSV çıktısı üretir (13 kolon).
+ * Kolonlar: ogrenci_kodu,oturum_id,tarih,metin_id,mod,seviye,sure_sn,kelime,wpm,quiz_dogru,quiz_toplam,memnuniyet,olcum_tamam
  */
 export function buildAnonymousCsv(sessions: ReadingSession[]): string {
   const header =
-    'ogrenci_kodu,oturum_id,tarih,metin_id,mod,seviye,sure_sn,kelime,wpm,quiz_dogru,quiz_toplam,memnuniyet';
+    'ogrenci_kodu,oturum_id,tarih,metin_id,mod,seviye,sure_sn,kelime,wpm,quiz_dogru,quiz_toplam,memnuniyet,olcum_tamam';
   const rows = sessions.map((s) =>
     [
       csvEscape(s.ogrenci_kodu),
@@ -312,6 +423,7 @@ export function buildAnonymousCsv(sessions: ReadingSession[]): string {
       s.quiz_dogru,
       s.quiz_toplam,
       s.memnuniyet ?? '',
+      s.olcum_tamam === 1 ? 1 : 0,
     ].join(',')
   );
   return [header, ...rows].join('\n');

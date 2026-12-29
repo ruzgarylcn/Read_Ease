@@ -4,11 +4,11 @@ import { useReadEaseStore } from '../store';
 import { generateQuiz } from '../lib/api';
 
 const FACES = [
-  { value: 1, label: 'Çok zor', glyph: '1' },
-  { value: 2, label: 'Biraz zor', glyph: '2' },
-  { value: 3, label: 'Orta', glyph: '3' },
-  { value: 4, label: 'İyi', glyph: '4' },
-  { value: 5, label: 'Çok iyi', glyph: '5' },
+  { value: 1, label: 'Çok zor', glyph: '😖' },
+  { value: 2, label: 'Biraz zor', glyph: '😕' },
+  { value: 3, label: 'Orta', glyph: '😐' },
+  { value: 4, label: 'İyi', glyph: '🙂' },
+  { value: 5, label: 'Çok iyi', glyph: '😄' },
 ];
 
 export const QuizPanel: React.FC = () => {
@@ -22,12 +22,15 @@ export const QuizPanel: React.FC = () => {
     setQuizData,
     recordSession,
     localModelInfo,
+    readingState,
+    lastSessionSyncNote,
     setActiveView,
   } = useReadEaseStore();
 
   const [mode, setMode] = useState<'on-test' | 'son-test'>(simplification ? 'son-test' : 'on-test');
   const [sourceMode, setSourceMode] = useState<'orijinal' | 'sade'>(simplification ? 'sade' : 'orijinal');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [satisfaction, setSatisfaction] = useState<number | null>(null);
@@ -35,7 +38,7 @@ export const QuizPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const useLocalBackend = settings.preferLocalBackend && localModelInfo.connected;
-  const activeEngineLabel = useLocalBackend ? 'Yerel LLM bağlı' : 'Kural motoru (önizleme)';
+  const activeEngineLabel = useLocalBackend ? localModelInfo.engineName : 'Kural motoru (önizleme)';
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -75,24 +78,39 @@ export const QuizPanel: React.FC = () => {
     ? quizData.questions.reduce((acc, q, idx) => acc + (answers[idx] === q.answer_index ? 1 : 0), 0)
     : 0;
 
-  const handleCheckAnswers = () => {
-    setSubmitted(true);
-  };
-
-  const handleSaveSession = () => {
+  const handleSaveSession = async () => {
     if (!quizData) return;
-    const saved = recordSession({
-      mod: quizData.sourceMode,
-      seviye: settings.lockedLevel ?? settings.selectedLevel,
-      quiz_dogru: correctCount,
-      quiz_toplam: quizData.questions.length,
-      memnuniyet: satisfaction,
-    });
-    setSavedId(saved.oturum_id);
+    setSaving(true);
+    try {
+      const saved = await recordSession({
+        mod: quizData.sourceMode,
+        seviye: settings.lockedLevel ?? settings.selectedLevel,
+        quiz_dogru: correctCount,
+        quiz_toplam: quizData.questions.length,
+        memnuniyet: satisfaction,
+      });
+      setSavedId(saved.oturum_id);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="space-y-6">
+      {readingState !== 'finished' && (
+        <p
+          role="status"
+          className="rounded-xl border px-4 py-3 text-sm font-semibold"
+          style={{
+            backgroundColor: 'var(--re-warn-bg)',
+            borderColor: 'var(--re-border)',
+            color: 'var(--re-warn)',
+          }}
+        >
+          Okuma süresi ölçümü tamamlanmadı; WPM yaklaşık olabilir.
+        </p>
+      )}
+
       <section
         className="rounded-xl border p-6"
         style={{
@@ -203,8 +221,11 @@ export const QuizPanel: React.FC = () => {
       {quizData && quizData.questions.length > 0 && (
         <section className="space-y-4" aria-label="Quiz Soruları">
           <div className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
-            {quizData.engine === 'local-llm' ? 'Yerel LLM bağlı' : 'Kural motoru (önizleme)'} ·{' '}
-            {quizData.mode === 'on-test' ? 'Ön Test' : 'Son Test'} ·{' '}
+            {quizData.engine === 'local-llm' ? localModelInfo.engineName : 'Kural motoru (önizleme)'} ·{' '}
+            {quizData.questionKind === 'fill-in-blank'
+              ? 'Boşluk doldurma (önizleme sorusu)'
+              : 'Anlama sorusu'}{' '}
+            · {quizData.mode === 'on-test' ? 'Ön Test' : 'Son Test'} ·{' '}
             {quizData.sourceMode === 'sade' ? 'Sade Metin' : 'Orijinal Metin'} · {quizData.questions.length} soru
           </div>
 
@@ -280,7 +301,7 @@ export const QuizPanel: React.FC = () => {
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={handleCheckAnswers}
+                onClick={() => setSubmitted(true)}
                 disabled={Object.keys(answers).length === 0}
                 className="inline-flex min-h-[46px] items-center gap-2 rounded-lg px-6 py-2.5 text-base font-semibold cursor-pointer disabled:opacity-45"
                 style={{
@@ -292,7 +313,10 @@ export const QuizPanel: React.FC = () => {
                 <span>Cevapları Kontrol Et</span>
               </button>
               <span className="text-sm" style={{ color: 'var(--re-text-muted)' }}>
-                İşaretlenen: <span className="re-tabular">{Object.keys(answers).length}/{quizData.questions.length}</span>
+                İşaretlenen:{' '}
+                <span className="re-tabular">
+                  {Object.keys(answers).length}/{quizData.questions.length}
+                </span>
               </span>
             </div>
           ) : (
@@ -320,7 +344,8 @@ export const QuizPanel: React.FC = () => {
                       key={f.value}
                       type="button"
                       onClick={() => setSatisfaction(f.value)}
-                      className="flex min-h-[56px] min-w-[96px] flex-col items-center justify-center rounded-lg border px-3 py-2 cursor-pointer"
+                      aria-label={`${f.value} üzerinden 5: ${f.label}`}
+                      className="flex min-h-[64px] min-w-[100px] flex-col items-center justify-center rounded-lg border px-3 py-2 cursor-pointer"
                       style={{
                         backgroundColor: active ? 'var(--re-accent)' : 'var(--re-bg)',
                         borderColor: active ? 'var(--re-accent)' : 'var(--re-border)',
@@ -328,8 +353,12 @@ export const QuizPanel: React.FC = () => {
                       }}
                       aria-pressed={active}
                     >
-                      <span className="text-lg font-bold re-tabular">{f.glyph}/5</span>
-                      <span className="text-xs font-medium">{f.label}</span>
+                      <span className="text-2xl leading-none" aria-hidden="true">
+                        {f.glyph}
+                      </span>
+                      <span className="mt-1 text-xs font-semibold">
+                        {f.label} ({f.value})
+                      </span>
                     </button>
                   );
                 })}
@@ -339,21 +368,27 @@ export const QuizPanel: React.FC = () => {
                 {!savedId ? (
                   <button
                     type="button"
-                    onClick={handleSaveSession}
-                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-base font-semibold cursor-pointer"
+                    disabled={saving}
+                    onClick={() => void handleSaveSession()}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-base font-semibold cursor-pointer disabled:opacity-50"
                     style={{
                       backgroundColor: 'var(--re-accent)',
                       color: 'var(--re-accent-text)',
                     }}
                   >
                     <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Oturumu Ölçüm Paneline Kaydet</span>
+                    <span>{saving ? 'Kaydediliyor...' : 'Oturumu Ölçüm Paneline Kaydet'}</span>
                   </button>
                 ) : (
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-base font-semibold" style={{ color: 'var(--re-success)' }}>
                       Kaydedildi ({savedId}).
                     </span>
+                    {lastSessionSyncNote && (
+                      <span className="text-sm" style={{ color: 'var(--re-text-muted)' }}>
+                        {lastSessionSyncNote}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => setActiveView('metrics')}

@@ -55,6 +55,17 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
+      {
+        name: 'strict-prod-csp',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          // C2: Üretim çıktısında yalnızca script-src içinden 'unsafe-inline' kaldırılır (style-src korunur).
+          return html.replace(
+            /(script-src\s+[^;]*?)\s+'unsafe-inline'/i,
+            '$1'
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

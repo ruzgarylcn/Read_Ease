@@ -7,6 +7,10 @@ DEFAULT_GENERATION_PARAMS = {
     "temperature": 0.3,
     "top_p": 0.9,
     "n_ctx": 4096,
+    "max_tokens_simplify": 2048,
+    "max_tokens_summarize": 512,
+    "max_tokens_define": 256,
+    "max_tokens_quiz": 1024,
 }
 
 SIMPLIFY_SYSTEM_PROMPT = """Sen disleksi tanısı olan Türkçe konuşan öğrenciler için metin sadeleştirme asistanısın. Verilen metni anlamını ve olgularını KORUYARAK daha okunabilir hâle getir. Kurallar: (1) Metinde olmayan hiçbir bilgi, yorum, örnek ekleme. (2) 15 kelimeden uzun cümleleri her biri en fazla 12 kelime olan kısa cümlelere böl. (3) Seviye 1: yalnızca cümle bölme ve bağlaç sadeleştirme. Seviye 2: ayrıca nadir kelimeleri günlük eş anlamlısıyla değiştir. Seviye 3: ayrıca devrik cümleleri kurallı hâle getir, edilgen çatıyı etkene çevir, soyut ifadeleri anlamı bozmadan somutlaştır. (4) Bilimsel/teknik terimleri KORU, sözlük alanına kısa tanım yaz. (5) Özel isim, sayı, tarih, birim asla değişmez. (6) Yalnızca şu şemada JSON döndür, markdown veya açıklama yazma:

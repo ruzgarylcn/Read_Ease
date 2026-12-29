@@ -1,6 +1,7 @@
 import {
   GlossaryItem,
   QuizQuestion,
+  QuizQuestionKind,
   SimplifiedItem,
   SimplifyLevel,
   SimplificationResult,
@@ -13,6 +14,8 @@ import { countWords, normalizeTurkishWord, splitIntoSentences } from './textUtil
  * Bu modül yalnızca yerel LLM sunucusu (llama.cpp / FastAPI) bağlı olmadığında
  * devreye giren KURAL TABANLI ÖNİZLEME / FALLBACK katmanıdır.
  * Çıktılar arayüzde her zaman "Kural motoru (önizleme)" etiketiyle gösterilir.
+ *
+ * Genel kural: Emin olmadığın kuralı silmek, yanlış değiştirmekten iyidir.
  */
 
 const TERM_GLOSSARY: Record<string, { meaning: string; example: string }> = {
@@ -102,82 +105,95 @@ const TERM_GLOSSARY: Record<string, { meaning: string; example: string }> = {
   },
 };
 
+// Türkçe güvenli kelime sınırı: ASCII \b yerine Unicode harf/rakam denetimi kullanır.
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function trWordRegex(phrase: string, suffix = ''): RegExp {
+  return new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])${suffix}`, 'giu');
+}
+
+// Türkçe güvenli terim eşleştirme: ASCII \b KULLANILMAZ.
+// Kök eşleşmesi serbest (fotosentez -> fotosentezin), ama önek yanlış eşleşmesi engellenir.
+export function termExistsInText(term: string, lowerText: string): boolean {
+  const escaped = escapeRegex(term);
+  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}`, 'iu').test(lowerText);
+}
+
+// Fisher-Yates yerinde karıştırma
+export function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Emin olmadığın kuralı silmek, yanlış değiştirmekten iyidir.
+// Yalnızca anlamı ve dilbilgisini bozmayan, güvenli eş anlamlı çiftleri tutulur.
 const LEVEL_2_SYNONYMS: Array<[RegExp, string]> = [
-  [/\bvazgeçilmez\b/gi, 'çok önemli'],
-  [/\bgüzergâh\b/gi, 'yol'],
-  [/\bgüzergah\b/gi, 'yol'],
-  [/\bgörkemli\b/gi, 'büyük'],
-  [/\bkanıtlamaktadır\b/gi, 'gösteriyor'],
-  [/\bgözlemledik\b/gi, 'gördük'],
-  [/\bmikroskop yardımıyla\b/gi, 'mikroskopla'],
-  [/\bdoğrudan\b/gi, 'hemen'],
-  [/\bkarşılık geliyordu\b/gi, 'denk geliyordu'],
-  [/\bayrımı yapılmaksızın\b/gi, 'ayırmadan'],
-  [/\bortaya koymaktadır\b/gi, 'gösteriyor'],
-  [/\bbarındırıyordu\b/gi, 'taşıyordu'],
-  [/\byönelik\b/gi, 'için'],
-  [/\bderinlikli biçimde\b/gi, 'yakından'],
-  [/\bfarklı coğrafyalardan\b/gi, 'başka yerlerden'],
-  [/\bzamanla\b/gi, 'yavaşça'],
-  [/\baksine\b/gi, 'tam tersine'],
-  [/\bsürdürmektedir\b/gi, 'devam ediyor'],
-  [/\bbulunmaktadır\b/gi, 'vardır'],
-  [/\bbulunur\b/gi, 'vardır'],
-  [/\baktarılır\b/gi, 'anlatılır'],
-  [/\byapılmaktadır\b/gi, 'yapılıyor'],
-  [/\bgibi görünse de\b/gi, 'gibi dursa da'],
-  [/\bneşesiz\b/gi, 'üzgün'],
-  [/\btereddütleri\b/gi, 'kararsızlıkları'],
-  [/\bpasif bir dinleyicisi\b/gi, 'sadece izleyen biri'],
-  [/\bsomut ve dokunulabilir\b/gi, 'açık ve net'],
-  [/\bihtiyacı vardır\b/gi, 'gerekir'],
-  [/\bmuhtaçtır\b/gi, 'gerekir'],
-  [/\bçeşitli\b/gi, 'farklı'],
-  [/\bneticede\b/gi, 'sonuçta'],
-  [/\bböylece\b/gi, 'bu yüzden'],
-  [/\bne var ki\b/gi, 'ama'],
-  [/\bbuna rağmen\b/gi, 'yine de'],
-  [/\bayrıca\b/gi, 'bir de'],
-  [/\büstelik\b/gi, 'hem de'],
-  [/\bkısacası\b/gi, 'özetle'],
+  [trWordRegex('çeşitli'), 'farklı'],
+  [trWordRegex('dolayısıyla'), 'bu yüzden'],
+  [trWordRegex('muhtaçtır'), 'gerekir'],
+  [trWordRegex('kısacası'), 'özetle'],
+  [trWordRegex('neticede'), 'sonuçta'],
+  [trWordRegex('vazgeçilmez'), 'çok önemli'],
+  [trWordRegex('kanıtlamaktadır'), 'gösteriyor'],
+  [trWordRegex('gözlemledik'), 'gördük'],
+  [trWordRegex('mikroskop yardımıyla'), 'mikroskopla'],
+  [trWordRegex('karşılık geliyordu'), 'denk geliyordu'],
+  [trWordRegex('ortaya koymaktadır'), 'gösteriyor'],
+  [trWordRegex('ihtiyacı vardır'), 'gerekir'],
+  [trWordRegex('böylece'), 'bu yüzden'],
+  [trWordRegex('ne var ki'), 'ama'],
+  [trWordRegex('buna rağmen'), 'yine de'],
+  [trWordRegex('ayrıca'), 'bir de'],
+  [trWordRegex('üstelik'), 'hem de'],
+  // Koşullu daraltılmış yüklem kuralları: yalnızca cümle sonu yüklem konumunda uygulanır.
+  [trWordRegex('sürdürmektedir', '(?=\\s*[.!?…]?$)'), 'devam ediyor'],
+  [trWordRegex('bulunmaktadır', '(?=\\s*[.!?…]?$)'), 'vardır'],
+  [trWordRegex('bulunur', '(?=\\s*[.!?…]?$)'), 'vardır'],
 ];
 
 const LEVEL_3_REWRITES: Array<[RegExp, string]> = [
-  [/\badı verilir\b/gi, 'denir'],
-  [/\bkullanılarak\b/gi, 'ile'],
-  [/\byardımıyla\b/gi, 'ile'],
-  [/\bsağlanmasını sağlamak isteyen\b/gi, 'güvenli olmasını isteyen'],
-  [/\binşa ettirdi\b/gi, 'yaptırdı'],
-  [/\bsunuluyordu\b/gi, 'veriliyordu'],
-  [/\bkaleme alan kişinin\b/gi, 'yazan kişinin'],
-  [/\bbaşvurulan bu yöntemde\b/gi, 'bu yolda'],
-  [/\banlamın inşasına\b/gi, 'anlam kurmaya'],
-  [/\baktif biçimde katılır\b/gi, 'etkin olarak katılır'],
-  [/\btespit etmek\b/gi, 'bulmak'],
-  [/\byalnızca\b/gi, 'sadece'],
-  [/\bgerçekten\b/gi, 'tam'],
-  [/\bdondurucu soğuğundan\b/gi, 'çok soğuk havasından'],
-  [/\bkendi kendine yeten\b/gi, 'ihtiyacını kendi karşılayan'],
-  [/\bamaçlayan köklü bir\b/gi, 'hedefleyen güçlü bir'],
-  [/\byakınlık duygusu yaratır\b/gi, 'yakınlık hissi verir'],
-  [/\bdüşünme alanı olarak\b/gi, 'düşünme yeri olarak'],
-  [/\bsürecinde\b/gi, 'sırasında'],
-  [/\bnedeni de yine\b/gi, 'sebebi de'],
-  [/\bönemli bir yere sahiptir\b/gi, 'çok önemlidir'],
+  [trWordRegex('adı verilir'), 'denir'],
+  [trWordRegex('kullanılarak'), 'ile'],
+  [trWordRegex('yardımıyla'), 'ile'],
+  [trWordRegex('inşa ettirdi'), 'yaptırdı'],
+  [trWordRegex('sunuluyordu'), 'veriliyordu'],
+  [trWordRegex('kaleme alan kişinin'), 'yazan kişinin'],
+  [trWordRegex('tespit etmek'), 'bulmak'],
+  [trWordRegex('yalnızca'), 'sadece'],
+  [trWordRegex('önemli bir yere sahiptir'), 'çok önemlidir'],
 ];
 
+function ensureCapitalAndPeriod(sentence: string): string {
+  let s = sentence.trim().replace(/[,;:]+$/, '').trim();
+  if (!s) return '';
+  s = s[0].toLocaleUpperCase('tr-TR') + s.slice(1);
+  if (!/[.!?…]$/.test(s)) {
+    s += '.';
+  }
+  return s;
+}
+
 /**
- * Uzun Türkçe cümleyi bağlaçlardan veya virgülden 12 kelimeyi geçmeyecek kısa cümlelere böler.
+ * Uzun Türkçe cümleyi bağlaçlardan veya virgülden en fazla 12 kelimelik kısa cümlelere böler.
+ * Kelime sınırından sert bölme yapmak zorunda kalırsa hardSplit=true döner.
  */
-function splitLongSentence(sentence: string, maxWords = 12): string[] {
+function splitLongSentence(
+  sentence: string,
+  maxWords = 12
+): { text: string; hardSplit: boolean } {
   const clean = sentence.trim();
   if (countWords(clean) <= maxWords) {
-    return [ensureCapitalAndPeriod(clean)];
+    return { text: ensureCapitalAndPeriod(clean), hardSplit: false };
   }
 
-  // Bağlaç ve noktalama sınırlarından böl
+  let hardSplit = false;
   const segments = clean
-    .split(/(?:;\s*|\s*:\s*|\s+(?:ancak|fakat|ama|çünkü|böylece|ayrıca|üstelik|yani|ne var ki|buna rağmen)\s+)/i)
+    .split(/(?:;\s*|\s*:\s*|\s+(?:ancak|fakat|ama|çünkü|böylece|ayrıca|üstelik|yani|ne var ki|buna rağmen)\s+)/iu)
     .map((s) => s.trim())
     .filter(Boolean);
 
@@ -188,7 +204,6 @@ function splitLongSentence(sentence: string, maxWords = 12): string[] {
       continue;
     }
 
-    // Hâlâ uzunsa virgülden böl
     const commaParts = seg.split(/,\s*/).map((s) => s.trim()).filter(Boolean);
     let current = '';
     for (const part of commaParts) {
@@ -198,7 +213,7 @@ function splitLongSentence(sentence: string, maxWords = 12): string[] {
       } else {
         if (current) pieces.push(current);
         if (countWords(part) > maxWords) {
-          // Çok uzun tek parçayı kelime sınırından güvenli biçimde ikiye böl
+          hardSplit = true;
           const words = part.split(/\s+/);
           for (let i = 0; i < words.length; i += maxWords) {
             pieces.push(words.slice(i, i + maxWords).join(' '));
@@ -212,28 +227,55 @@ function splitLongSentence(sentence: string, maxWords = 12): string[] {
     if (current) pieces.push(current);
   }
 
-  return pieces.map((p) => ensureCapitalAndPeriod(p));
+  return {
+    text: pieces.map((p) => ensureCapitalAndPeriod(p)).filter(Boolean).join(' '),
+    hardSplit,
+  };
 }
 
-function ensureCapitalAndPeriod(sentence: string): string {
-  let s = sentence.trim().replace(/[,;:]+$/, '').trim();
-  if (!s) return '';
-  s = s[0].toLocaleUpperCase('tr-TR') + s.slice(1);
-  if (!/[.!?…]$/.test(s)) {
-    s += '.';
+/**
+ * Orijinal cümleden korunması gereken sayı ve cümle içi özel isim adaylarını çıkarır.
+ */
+export function extractProtectedEntities(original: string): string[] {
+  const entities = new Set<string>();
+
+  // Sayılar (tam sayı veya ondalık/binlik noktalı-virgüllü)
+  const numbers = original.match(/\d+([.,]\d+)?/g) ?? [];
+  for (const num of numbers) {
+    entities.add(num);
   }
-  return s;
+
+  // Büyük harfle başlayan özel isim adayları (cümle başı hariç)
+  const tokens = original.trim().split(/\s+/);
+  for (let i = 1; i < tokens.length; i++) {
+    const cleaned = tokens[i]
+      .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+      .split(/['’]/)[0];
+    if (
+      cleaned.length >= 2 &&
+      /^[A-ZÇĞİÖŞÜ]/.test(cleaned) &&
+      // Önceki token cümle bitirmediyse
+      !/[.!?…]["”’)]?$/.test(tokens[i - 1])
+    ) {
+      entities.add(cleaned);
+    }
+  }
+
+  return [...entities];
 }
 
-function applyRulesToText(sentence: string, level: SimplifyLevel): string {
+function applyRulesToText(
+  sentence: string,
+  level: SimplifyLevel
+): { text: string; hardSplit: boolean } {
   let out = sentence.trim();
 
-  // Seviye 1: Bağlaç sadeleştirme + cümle bölme
-  out = out.replace(/\bve aynı zamanda\b/gi, 've');
-  out = out.replace(/\bher ne kadar\b/gi, '');
-  out = out.replace(/\bdolayısıyla\b/gi, 'bu yüzden');
-  out = out.replace(/\bancak\b/gi, 'ama');
-  out = out.replace(/\bfakat\b/gi, 'ama');
+  // Seviye 1: Bağlaç sadeleştirme + cümle bölme (tüm seviyelerde 12 kelime üst sınırı)
+  out = out.replace(trWordRegex('ve aynı zamanda'), 've');
+  out = out.replace(trWordRegex('her ne kadar'), '');
+  out = out.replace(trWordRegex('dolayısıyla'), 'bu yüzden');
+  out = out.replace(trWordRegex('ancak'), 'ama');
+  out = out.replace(trWordRegex('fakat'), 'ama');
 
   if (level >= 2) {
     for (const [pattern, replacement] of LEVEL_2_SYNONYMS) {
@@ -248,19 +290,20 @@ function applyRulesToText(sentence: string, level: SimplifyLevel): string {
   }
 
   out = out.replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
-  const limit = level === 1 ? 13 : level === 2 ? 12 : 11;
-  return splitLongSentence(out, limit).join(' ');
+  return splitLongSentence(out, 12);
 }
 
-function extractGlossaryFromText(text: string): GlossaryItem[] {
+/**
+ * Türkçe güvenli kelime eşleştirmesiyle metinde geçen teknik/kavramsal terimleri sözlüğe çıkarır.
+ */
+export function extractGlossaryFromText(text: string): GlossaryItem[] {
   const lower = text.toLocaleLowerCase('tr-TR');
   const found: GlossaryItem[] = [];
   const seen = new Set<string>();
 
   for (const [term, info] of Object.entries(TERM_GLOSSARY)) {
     if (term === 'kısa' || term === 'disleksi') continue;
-    const regex = new RegExp(`\\b${term}`, 'i');
-    if (regex.test(lower) && !seen.has(term)) {
+    if (termExistsInText(term, lower) && !seen.has(term)) {
       seen.add(term);
       found.push({
         term: term[0].toLocaleUpperCase('tr-TR') + term.slice(1),
@@ -273,6 +316,24 @@ function extractGlossaryFromText(text: string): GlossaryItem[] {
 }
 
 /**
+ * Kalite modu ikinci geçiş doğrulaması:
+ * Orijinaldeki tüm korunacak sayı/özel isimler çıktıda yoksa orijinal cümleyi geri koyar.
+ * Asla parantez içi meta-talimat veya not sızdırmaz.
+ */
+export function enforceEntityPreservation(
+  original: string,
+  candidate: string
+): { text: string; reverted: boolean } {
+  const entities = extractProtectedEntities(original);
+  for (const entity of entities) {
+    if (!candidate.includes(entity)) {
+      return { text: original, reverted: true };
+    }
+  }
+  return { text: candidate, reverted: false };
+}
+
+/**
  * Kural motoru ile metni cümle cümle sadeleştirir ve akış (callback) desteği sunar.
  */
 export async function simplifyWithRuleEngine(
@@ -280,10 +341,13 @@ export async function simplifyWithRuleEngine(
   level: SimplifyLevel,
   qualityMode: boolean,
   onProgress?: (current: number, total: number, partial: SimplifiedItem[]) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  stepDelayMs?: number
 ): Promise<SimplificationResult> {
   const sentences = splitIntoSentences(text);
   const items: SimplifiedItem[] = [];
+  let revertedCount = 0;
+  let hardSplitCount = 0;
 
   for (let i = 0; i < sentences.length; i++) {
     if (signal?.aborted) {
@@ -291,15 +355,19 @@ export async function simplifyWithRuleEngine(
     }
 
     const original = sentences[i];
-    let simplified = applyRulesToText(original, level);
+    const ruleOut = applyRulesToText(original, level);
+    let simplified = ruleOut.text;
 
-    // Kalite modu ikinci geçiş: olgu / sayı koruma kontrolü
+    if (ruleOut.hardSplit) {
+      hardSplitCount += 1;
+    }
+
+    // Kalite modu ikinci geçiş: olgu/sayı/özel isim kaybı varsa orijinal cümleyi koru
     if (qualityMode) {
-      const origNumbers = original.match(/\d+/g) ?? [];
-      for (const num of origNumbers) {
-        if (!simplified.includes(num)) {
-          simplified = `${simplified} (${num} bilgisini koru.)`;
-        }
+      const checked = enforceEntityPreservation(original, simplified);
+      simplified = checked.text;
+      if (checked.reverted) {
+        revertedCount += 1;
       }
     }
 
@@ -308,19 +376,30 @@ export async function simplifyWithRuleEngine(
       onProgress(i + 1, sentences.length, [...items]);
     }
 
-    // Streaming hissini korumak için kısa, kesilebilir gecikme (büyük metinde hızlanır)
-    const delay = sentences.length > 25 ? 18 : 65;
-    await new Promise<void>((resolve, reject) => {
-      const t = window.setTimeout(resolve, delay);
-      signal?.addEventListener(
-        'abort',
-        () => {
-          window.clearTimeout(t);
-          reject(new DOMException('İşlem durduruldu', 'AbortError'));
-        },
-        { once: true }
-      );
-    });
+    const delay = stepDelayMs !== undefined ? stepDelayMs : sentences.length > 25 ? 16 : 55;
+    if (delay > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const t = window.setTimeout(resolve, delay);
+        signal?.addEventListener(
+          'abort',
+          () => {
+            window.clearTimeout(t);
+            reject(new DOMException('İşlem durduruldu', 'AbortError'));
+          },
+          { once: true }
+        );
+      });
+    }
+  }
+
+  const warnings: string[] = [
+    'Bu çıktı yerel LLM bağlı olmadığı için kural tabanlı önizleme motoruyla üretildi.',
+  ];
+  if (revertedCount > 0) {
+    warnings.push(`Olgu kaybı riski nedeniyle ${revertedCount} cümlede orijinal metin korundu.`);
+  }
+  if (hardSplitCount > 0) {
+    warnings.push(`${hardSplitCount} cümle kural motorunda tam sadeleştirilemedi.`);
   }
 
   return {
@@ -329,9 +408,7 @@ export async function simplifyWithRuleEngine(
     level,
     engine: 'rule-fallback',
     engineLabel: 'Kural motoru (önizleme)',
-    warnings: [
-      'Bu çıktı yerel LLM bağlı olmadığı için kural tabanlı önizleme motoruyla üretildi.',
-    ],
+    warnings,
     createdAt: new Date().toISOString(),
   };
 }
@@ -345,7 +422,6 @@ export function summarizeWithRuleEngine(text: string): SummaryResult {
     return { summary_sentences: [], engine: 'rule-fallback' };
   }
 
-  // İlk, orta ve son önemli cümlelerden 4 kısa olgusal cümle seç
   const indices = new Set<number>([0]);
   if (sentences.length >= 3) indices.add(Math.floor(sentences.length * 0.3));
   if (sentences.length >= 5) indices.add(Math.floor(sentences.length * 0.62));
@@ -355,7 +431,7 @@ export function summarizeWithRuleEngine(text: string): SummaryResult {
     .sort((a, b) => a - b)
     .slice(0, 5)
     .map((idx) => {
-      const simplified = applyRulesToText(sentences[idx], 2);
+      const simplified = applyRulesToText(sentences[idx], 2).text;
       const firstShort = splitIntoSentences(simplified)[0] ?? simplified;
       const words = firstShort.split(/\s+/);
       if (words.length > 12) {
@@ -377,7 +453,6 @@ export function summarizeWithRuleEngine(text: string): SummaryResult {
 export function defineWordWithRuleEngine(word: string, sentence: string): WordDefinition {
   const base = normalizeTurkishWord(word);
 
-  // Doğrudan veya kök eşleşmesi ara
   let matchedKey: string | null = null;
   if (TERM_GLOSSARY[base]) {
     matchedKey = base;
@@ -390,10 +465,12 @@ export function defineWordWithRuleEngine(word: string, sentence: string): WordDe
     }
   }
 
+  const cleanWord = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+
   if (matchedKey) {
     const entry = TERM_GLOSSARY[matchedKey];
     return {
-      word: word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''),
+      word: cleanWord,
       sentence,
       meaning: entry.meaning,
       example: entry.example,
@@ -401,25 +478,44 @@ export function defineWordWithRuleEngine(word: string, sentence: string): WordDe
     };
   }
 
-  const cleanWord = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
   const shortSentence = sentence.trim().slice(0, 140);
   return {
     word: cleanWord,
     sentence,
     meaning: `"${cleanWord}" bu cümlede metnin anlattığı olayı ya da özelliği açıklamak için kullanılan bir kelimedir. Kural motoru (önizleme) yalnızca temel kavram sözlüğünü içerir; ayrıntılı tanım için yerel LLM bağlayabilirsin.`,
-    example: shortSentence ? `Metindeki kullanım: ${shortSentence}` : `${cleanWord} kelimesini cümlede tekrar okuyalım.`,
+    example: shortSentence
+      ? `Metindeki kullanım: ${shortSentence}`
+      : `${cleanWord} kelimesini cümlede tekrar okuyalım.`,
     engine: 'rule-fallback',
   };
 }
 
 /**
- * Metne dayalı 5 çoktan seçmeli soru üretir (JSON şemalı).
- * Bilinen 3 örnek metin için tamamen metne dayalı, özgün ve yüksek kaliteli sorular;
- * diğer metinler için metnin kendi cümlelerinden dinamik çıkarımlı sorular üretir.
+ * Bir sorunun şıklarını Fisher-Yates ile karıştırır ve answer_index değerini yeniden eşler.
  */
-export function generateQuizWithRuleEngine(text: string, textId: string): QuizQuestion[] {
-  if (textId === 'sample-fen-fotosentez') {
-    return [
+function shuffleQuestionOptions(question: QuizQuestion): QuizQuestion {
+  const indexed = question.options.map((text, idx) => ({
+    text,
+    isCorrect: idx === question.answer_index,
+  }));
+  shuffleInPlace(indexed);
+  return {
+    ...question,
+    options: indexed.map((item) => item.text),
+    answer_index: indexed.findIndex((item) => item.isCorrect),
+  };
+}
+
+/**
+ * Metne dayalı 5 çoktan seçmeli soru üretir.
+ * Şıklar her üretimde Fisher-Yates ile karıştırılır.
+ */
+export function generateQuizWithRuleEngine(
+  text: string,
+  textId: string
+): { questions: QuizQuestion[]; questionKind: QuizQuestionKind } {
+  const sampleBank: Record<string, QuizQuestion[]> = {
+    'sample-fen-fotosentez': [
       {
         q: 'Bitkilerin kendi besinini üretmesi sürecine ne ad verilir?',
         options: ['Fotosentez', 'Solunum', 'Buharlaşma', 'Erime'],
@@ -458,13 +554,11 @@ export function generateQuizWithRuleEngine(text: string, textId: string): QuizQu
           'Rengi maviye döndü',
         ],
         answer_index: 1,
-        explanation: 'Karanlıktaki bitkinin sararmaya başladığı, güneşli pencere önündeki bitkinin ise yeşil kaldığı gözlemlendi.',
+        explanation:
+          'Karanlıktaki bitkinin sararmaya başladığı, güneşli pencere önündeki bitkinin ise yeşil kaldığı gözlemlendi.',
       },
-    ];
-  }
-
-  if (textId === 'sample-tarih-kervansaray') {
-    return [
+    ],
+    'sample-tarih-kervansaray': [
       {
         q: 'Anadolu Selçuklu Devleti kervansarayları neden yaptırdı?',
         options: [
@@ -474,13 +568,15 @@ export function generateQuizWithRuleEngine(text: string, textId: string): QuizQu
           'Kral sarayı olarak kullanmak için',
         ],
         answer_index: 0,
-        explanation: 'Metne göre kervansaraylar, uzun yolculuk yapan tüccarların güvenle konaklaması için inşa edildi.',
+        explanation:
+          'Metne göre kervansaraylar, uzun yolculuk yapan tüccarların güvenle konaklaması için inşa edildi.',
       },
       {
         q: 'Kervansaraylar arasındaki mesafe genellikle ne kadar planlanırdı?',
         options: ['5 ile 10 km', '30 ile 40 km', '100 ile 120 km', '200 ile 250 km'],
         answer_index: 1,
-        explanation: 'Otuz ile kırk kilometre, yüklü bir kervanın bir günlük güvenli yolculuk mesafesiydi.',
+        explanation:
+          'Otuz ile kırk kilometre, yüklü bir kervanın bir günlük güvenli yolculuk mesafesiydi.',
       },
       {
         q: 'Yolcular kervansaraydaki temel hizmetlerden kaç gün ücretsiz yararlanabiliyordu?',
@@ -505,11 +601,8 @@ export function generateQuizWithRuleEngine(text: string, textId: string): QuizQu
         answer_index: 1,
         explanation: 'Deniz ticaret yollarının önem kazanmasıyla kara kervanlarının yoğunluğu azalmıştır.',
       },
-    ];
-  }
-
-  if (textId === 'sample-edebiyat-mektup') {
-    return [
+    ],
+    'sample-edebiyat-mektup': [
       {
         q: 'Metne göre insan hafızası geçen zamanı nasıl saklar?',
         options: [
@@ -560,18 +653,29 @@ export function generateQuizWithRuleEngine(text: string, textId: string): QuizQu
         answer_index: 1,
         explanation: 'Metnin son bölümüne göre mektup geleneği yavaşlamayı ve dikkatle dinlemeyi hatırlatır.',
       },
-    ];
+    ],
+  };
+
+  if (sampleBank[textId]) {
+    return {
+      questions: sampleBank[textId].map(shuffleQuestionOptions),
+      questionKind: 'comprehension',
+    };
   }
 
-  // Kullanıcı tarafından girilen özel metinler için cümle tabanlı dinamik soru üretimi
+  // Dinamik boşluk doldurma soruları (önizleme kural motoru)
   const sentences = splitIntoSentences(text).filter((s) => countWords(s) >= 5);
-  const questions: QuizQuestion[] = [];
-  const allWords = text
-    .split(/\s+/)
-    .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
-    .filter((w) => w.length >= 5);
+  const uniqueMap = new Map<string, string>();
+  for (const raw of text.split(/\s+/)) {
+    const clean = raw.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+    if (clean.length < 4) continue;
+    const low = clean.toLocaleLowerCase('tr-TR');
+    if (!uniqueMap.has(low)) uniqueMap.set(low, clean);
+  }
+  const uniqueWords = [...uniqueMap.values()];
+  const fallbacks = ['örnek', 'kavram', 'bilgi', 'durum'];
 
-  const uniqueWords = [...new Set(allWords)];
+  const questions: QuizQuestion[] = [];
   const step = Math.max(1, Math.floor(sentences.length / 5));
 
   for (let i = 0; i < Math.min(5, sentences.length); i++) {
@@ -583,28 +687,64 @@ export function generateQuizWithRuleEngine(text: string, textId: string): QuizQu
     const target = wordsInSentence[Math.floor(wordsInSentence.length / 2)] ?? wordsInSentence[0];
     if (!target) continue;
 
+    const targetLower = target.toLocaleLowerCase('tr-TR');
+    const targetRoot = targetLower.slice(0, Math.min(4, targetLower.length));
     const blanked = sentence.replace(target, '_______');
-    const distractors = uniqueWords
-      .filter((w) => w.toLocaleLowerCase('tr-TR') !== target.toLocaleLowerCase('tr-TR'))
-      .slice(i * 3, i * 3 + 3);
+    const blankedLower = blanked.toLocaleLowerCase('tr-TR');
 
-    while (distractors.length < 3) {
-      distractors.push(['örnek', 'kavram', 'bilgi', 'durum'][distractors.length]);
+    // Boşluklu cümlede geçen hiçbir kelime çeldirici olamaz.
+    const sentenceWordSet = new Set(
+      blankedLower
+        .split(/\s+/)
+        .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
+        .filter(Boolean)
+    );
+
+    const eligible = uniqueWords.filter((candidate) => {
+      const cLow = candidate.toLocaleLowerCase('tr-TR');
+      if (cLow === targetLower) return false;
+      if (targetRoot.length >= 4 && cLow.startsWith(targetRoot)) return false;
+      if (cLow.length >= 4 && targetLower.startsWith(cLow.slice(0, 4))) return false;
+      if (sentenceWordSet.has(cLow)) return false;
+      if (termExistsInText(cLow, blankedLower)) return false;
+      return true;
+    });
+
+    // Hedefle uzunluk farkı <= 3 harf olanları önceliklendir
+    const similarLength = shuffleInPlace(
+      eligible.filter((c) => Math.abs(c.length - target.length) <= 3)
+    );
+    const otherLength = shuffleInPlace(
+      eligible.filter((c) => Math.abs(c.length - target.length) > 3)
+    );
+
+    const distractors: string[] = [];
+    const usedLower = new Set<string>([targetLower]);
+
+    for (const poolItem of [...similarLength, ...otherLength, ...fallbacks]) {
+      if (distractors.length >= 3) break;
+      const pLow = poolItem.toLocaleLowerCase('tr-TR');
+      if (usedLower.has(pLow)) continue;
+      if (sentenceWordSet.has(pLow)) continue;
+      usedLower.add(pLow);
+      distractors.push(poolItem);
     }
 
-    const answerIdx = i % 4;
-    const options = [...distractors.slice(0, 3)];
-    options.splice(answerIdx, 0, target);
+    const options = shuffleInPlace([target, ...distractors.slice(0, 3)]);
+    const answerIndex = options.findIndex((o) => o === target);
 
     questions.push({
       q: `Metne göre boşluğa hangi kelime gelmelidir? "${blanked}"`,
       options,
-      answer_index: answerIdx,
+      answer_index: answerIndex,
       explanation: `Metindeki özgün ifade şöyledir: "${sentence}"`,
     });
   }
 
-  return questions.slice(0, 5);
+  return {
+    questions: questions.slice(0, 5),
+    questionKind: 'fill-in-blank',
+  };
 }
 
 /**
@@ -634,7 +774,10 @@ export function validateQuizJson(raw: unknown): QuizQuestion[] | null {
       q: q.q,
       options: q.options as string[],
       answer_index: q.answer_index,
-      explanation: typeof q.explanation === 'string' ? q.explanation : 'Bu yanıt metindeki bilgiden çıkarılmıştır.',
+      explanation:
+        typeof q.explanation === 'string'
+          ? q.explanation
+          : 'Bu yanıt metindeki bilgiden çıkarılmıştır.',
     });
   }
   return valid;

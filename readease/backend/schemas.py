@@ -91,6 +91,7 @@ class SessionRecord(BaseModel):
     quiz_dogru: int = Field(ge=0)
     quiz_toplam: int = Field(ge=0)
     memnuniyet: Optional[int] = Field(default=None, ge=1, le=5)
+    olcum_tamam: int = Field(default=0, ge=0, le=1)
 
 
 def extract_json_object(raw_text: str) -> dict:
