@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="tr" data-theme="cream">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' local:; img-src 'self' data:;"
+    />
+    <title>ReadEase — Tek Dosya Çevrimdışı Okuma Asistanı</title>
+    <style>
+      :root, [data-theme="cream"] {
+        --bg: #FAF3E0;
+        --surface: #F2E7CB;
+        --surface-alt: #EAE0C4;
+        --text: #2B2B2B;
+        --muted: #5C5546;
+        --border: #D4C7A6;
+        --accent: #1E4E79;
+        --accent-text: #FFFFFF;
+        --syl-a: #1D4E89;
+        --syl-b: #9A3412;
+        --ruler-bg: rgba(30, 78, 121, 0.12);
+        --ruler-border: rgba(30, 78, 121, 0.45);
+      }
+      [data-theme="blue"] {
+        --bg: #E8F0F8;
+        --surface: #DCE7F2;
+        --surface-alt: #CEDCEB;
+        --text: #1A2733;
+        --muted: #465B6F;
+        --border: #B8CBDD;
+        --accent: #174978;
+        --accent-text: #FFFFFF;
+        --syl-a: #0F4C81;
+        --syl-b: #8F3416;
+        --ruler-bg: rgba(23, 73, 120, 0.12);
+        --ruler-border: rgba(23, 73, 120, 0.45);
+      }
+      [data-theme="mint"] {
+        --bg: #E6F2E6;
+        --surface: #D7E8D7;
+        --surface-alt: #C7DEC7;
+        --text: #1F2D1F;
+        --muted: #455B45;
+        --border: #B0C9B0;
+        --accent: #1E5631;
+        --accent-text: #FFFFFF;
+        --syl-a: #1B4D3E;
+        --syl-b: #8A3B12;
+        --ruler-bg: rgba(30, 86, 49, 0.12);
+        --ruler-border: rgba(30, 86, 49, 0.45);
+      }
+      [data-theme="dark"] {
+        --bg: #1E1E24;
+        --surface: #272730;
+        --surface-alt: #32323D;
+        --text: #E8E6E0;
+        --muted: #B6B2A8;
+        --border: #3F3F4C;
+        --accent: #7FB2E5;
+        --accent-text: #11151B;
+        --syl-a: #8AC4FF;
+        --syl-b: #FDBA74;
+        --ruler-bg: rgba(127, 178, 229, 0.16);
+        --ruler-border: rgba(127, 178, 229, 0.55);
+      }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", Verdana, Arial, sans-serif;
+        line-height: 1.5;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 12px 16px;
+      }
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .brand {
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+        display: grid;
+        gap: 20px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .card-bg {
+        background: var(--bg);
+      }
+      .samples {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      button, select, input, textarea {
+        font-family: inherit;
+        color: var(--text);
+      }
+      .btn {
+        min-height: 40px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .btn:hover { background: var(--surface-alt); }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--accent-text);
+        border-color: var(--accent);
+      }
+      .btn-primary:hover { opacity: 0.92; background: var(--accent); }
+      .btn[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-text);
+        border-color: var(--accent);
+      }
+      .sample-btn {
+        text-align: left;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        cursor: pointer;
+      }
+      .sample-btn[aria-pressed="true"] {
+        border: 2px solid var(--accent);
+        background: var(--surface-alt);
+      }
+      .sample-btn small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .sample-btn strong {
+        display: block;
+        margin-top: 4px;
+        font-size: 15px;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .controls-grid {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+        margin-top: 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .controls-grid label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      select {
+        min-height: 36px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        padding: 4px 8px;
+      }
+      textarea, input[type="text"] {
+        width: 100%;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        padding: 10px;
+        font-size: 15px;
+      }
+      .reader-box {
+        position: relative;
+        overflow: hidden;
+        padding: 24px;
+      }
+      .ruler {
+        display: none;
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 46px;
+        background: var(--ruler-bg);
+        border-top: 1px solid var(--ruler-border);
+        border-bottom: 1px solid var(--ruler-border);
+        pointer-events: none;
+        z-index: 1;
+      }
+      .ruler.active { display: block; }
+      .prose {
+        position: relative;
+        z-index: 2;
+        max-width: 72ch;
+        margin: 0 auto;
+        font-family: "Times New Roman", Times, Georgia, serif;
+        font-size: 20px;
+        line-height: 1.7;
+        letter-spacing: 0.05em;
+        word-spacing: 0.15em;
+      }
+      .prose.simplified-font {
+        font-family: "OpenDyslexic", "Lexend", "Verdana", "Arial", sans-serif;
+      }
+      .prose p { margin: 0 0 18px; }
+      .prose p:last-child { margin-bottom: 0; }
+      .word-btn {
+        background: transparent;
+        border: none;
+        padding: 0;
+        margin: 0;
+        font: inherit;
+        color: inherit;
+        letter-spacing: inherit;
+        word-spacing: inherit;
+        cursor: pointer;
+        border-radius: 4px;
+      }
+      .word-btn:hover, .word-btn:focus-visible {
+        background: var(--surface-alt);
+        outline: 2px solid var(--accent);
+      }
+      .syl-a { color: var(--syl-a); }
+      .syl-b { color: var(--syl-b); }
+      .compare-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        padding: 14px 0;
+        border-top: 1px solid var(--border);
+      }
+      @media (max-width: 760px) {
+        .compare-row { grid-template-columns: 1fr; }
+      }
+      .compare-col-orig {
+        font-family: "Times New Roman", Times, Georgia, serif;
+        color: var(--muted);
+      }
+      .compare-col-simp {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+        font-family: "OpenDyslexic", "Lexend", "Verdana", "Arial", sans-serif;
+      }
+      .col-label {
+        font-family: system-ui, sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+        margin: 0 0 6px;
+        color: var(--muted);
+      }
+      .compare-col-simp .col-label { color: var(--accent); }
+      .glossary-pop {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        width: min(360px, calc(100vw - 32px));
+        background: var(--surface);
+        border: 2px solid var(--accent);
+        border-radius: 12px;
+        padding: 14px;
+        z-index: 40;
+        display: none;
+      }
+      .glossary-pop.open { display: block; }
+      .hidden { display: none; }
+      footer {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap topbar">
+        <div>
+          <div class="brand">ReadEase</div>
+          <div class="meta">Tek dosya · %100 çevrimdışı · Dış ağ isteği: 0</div>
+        </div>
+        <div class="toolbar">
+          <label class="meta" for="themeSelect">Tema:</label>
+          <select id="themeSelect" aria-label="Tema seç">
+            <option value="cream">Krem</option>
+            <option value="blue">Açık Mavi</option>
+            <option value="mint">Mint</option>
+            <option value="dark">Koyu</option>
+          </select>
+          <button type="button" class="btn" id="toggleInputBtn">Metin Ekle / Yükle</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="card card-bg" aria-label="Metin Seçimi">
+        <div class="topbar">
+          <div>
+            <div class="meta" id="textStats">0 kelime · 0 cümle</div>
+            <h1 id="activeTitle" style="margin:4px 0 0;font-size:24px;"></h1>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn" id="speakBtn">Sesli Dinle</button>
+            <button type="button" class="btn" id="stopSpeakBtn">Durdur</button>
+          </div>
+        </div>
+
+        <div class="samples" id="samplesContainer"></div>
+        <div class="meta" id="ttsStatus" style="margin-top:10px;"></div>
+
+        <div id="customInputPanel" class="card hidden" style="margin-top:14px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <strong>Kendi Metnini Ekle</strong>
+            <label class="btn" style="display:inline-flex;align-items:center;">
+              .txt Dosyası Seç
+              <input id="txtFileInput" type="file" accept=".txt" class="hidden" />
+            </label>
+          </div>
+          <input id="customTitle" type="text" placeholder="Başlık (isteğe bağlı)" style="margin-bottom:8px;" />
+          <textarea id="customBody" rows="5" placeholder="Okumak istediğin metni buraya yapıştır..."></textarea>
+          <div style="margin-top:8px;">
+            <button type="button" class="btn btn-primary" id="applyCustomBtn">Okuma Alanına Aç</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Okuma Araçları">
+        <div class="toolbar">
+          <button type="button" class="btn" id="syllableBtn" aria-pressed="false">Hece Renkleri</button>
+          <button type="button" class="btn" id="rulerBtn" aria-pressed="false">Okuma Cetveli</button>
+          <select id="levelSelect" aria-label="Sadeleştirme seviyesi">
+            <option value="1">Seviye 1: Hafif</option>
+            <option value="2" selected>Seviye 2: Orta (Eş anlamlılar)</option>
+            <option value="3">Seviye 3: Güçlü</option>
+          </select>
+          <button type="button" class="btn btn-primary" id="simplifyBtn">Sadeleştir</button>
+          <button type="button" class="btn" id="resetFontBtn">Orijinal Görünüm</button>
+        </div>
+
+        <div class="controls-grid">
+          <label>Yazı Boyutu <input id="sizeRange" type="range" min="16" max="30" step="1" value="20" /><span id="sizeVal">20px</span></label>
+          <label>Satır Aralığı <input id="lineRange" type="range" min="1.4" max="2.4" step="0.1" value="1.7" /><span id="lineVal">1.7</span></label>
+          <label>Harf Aralığı <input id="letterRange" type="range" min="0" max="0.18" step="0.01" value="0.05" /><span id="letterVal">0.05em</span></label>
+          <span class="meta" id="fontBadge">Font: Times New Roman</span>
+        </div>
+      </section>
+
+      <section class="card card-bg reader-box" id="readerBox" aria-label="Okuma Metni">
+        <div class="ruler" id="ruler"></div>
+        <div class="prose" id="readerProse"></div>
+      </section>
+
+      <section class="card card-bg hidden" id="compareSection" aria-label="Sadeleştirme Sonucu">
+        <div class="topbar" style="margin-bottom:8px;">
+          <h2 style="margin:0;font-size:19px;">Cümle Hizalı Karşılaştırma</h2>
+          <span class="meta">Orijinal: Times New Roman · Sadeleştirilmiş: OpenDyslexic</span>
+        </div>
+        <div id="compareList"></div>
+      </section>
+    </main>
+
+    <div class="glossary-pop" id="glossaryPop" role="dialog" aria-label="Kelime Sözlüğü">
+      <div class="topbar">
+        <strong id="glossWord" style="font-size:18px;"></strong>
+        <button type="button" class="btn" id="glossClose" style="min-height:32px;padding:4px 10px;">Kapat</button>
+      </div>
+      <p id="glossMeaning" style="margin:8px 0 6px;font-size:15px;"></p>
+      <p id="glossExample" class="meta" style="margin:0;"></p>
+    </div>
+
+    <footer>
+      <span>ReadEase · Disleksi dostu, tamamen çevrimdışı Türkçe okuma asistanı</span>
+      <span>Veriler yalnızca bu cihazda kalır · Dış bağlantı yoktur</span>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var SAMPLES = [
+          {
+            id: 'fen',
+            title: 'Bitkilerin Gizli Mutfağı: Fotosentez',
+            meta: 'Fen Bilimleri · 4. Sınıf',
+            content:
+              'Güneş doğduğunda bahçedeki yeşil yapraklar sessizce büyük bir çalışmaya başlar. Bitkiler insanlar ve hayvanlar gibi markete gidip yiyecek alamazlar, ancak kendi besinlerini üretme yeteneğine sahiptirler. Bu şaşırtıcı ve yaşam için vazgeçilmez sürece fotosentez adı verilir. Fotosentez kelimesi, ışığı kullanarak bir şeyler üretmek anlamına gelir ve dünyamızdaki neredeyse tüm canlıların yaşamını doğrudan etkiler.\n\n' +
+              'Bir bitkinin kendi besinini yapabilmesi için üç temel malzemeye ihtiyacı vardır: güneş ışığı, su ve havadaki karbondioksit gazı. Kökler toprağın derinliklerinden su ve gerekli mineralleri emerek ince borular yardımıyla gövdeden yapraklara kadar taşır. Yaprakların alt yüzeyinde ise yalnızca mikroskop yardımıyla görülebilen stoma adı verilen minik gözenekler bulunur. Bitkiler bu gözenekleri açıp kapatarak havadan karbondioksit gazını içine çeker.\n\n' +
+              'Yaprakların yeşil rengini veren klorofil maddesi, güneş ışığını adeta minik bir güneş paneli gibi yakalar. Klorofil sayesinde güneş enerjisi kullanılarak su ve karbondioksit bir araya getirilir. Bu kimyasal buluşmanın sonucunda bitkinin büyümek için kullandığı glikoz adlı şekerli bir besin üretilir. İşin en güzel tarafı ise bitkilerin bu işlem sırasında dışarıya oksijen gazı vermesidir.'
+          },
+          {
+            id: 'tarih',
+            title: 'Anadolu Kervansarayları ve İpek Yolu',
+            meta: 'Sosyal Bilgiler / Tarih · 7. Sınıf',
+            content:
+              'On üçüncü yüzyılda Anadolu toprakları, doğudan gelen ticaret mallarını batıdaki limanlara ulaştıran geniş ve hareketli bir yol ağının kalbinde yer alıyordu. İpek Yolu olarak bilinen bu tarihi güzergâh boyunca yalnızca ipek ve baharat değil, aynı zamanda kitaplar, bilimsel araçlar ve farklı kültürlere ait hikâyeler de taşınıyordu. Ancak develerle ve atlarla yapılan uzun yolculuklar soğuk kış gecelerinde ve ıssız bozkırlarda büyük tehlikeler barındırıyordu. Tüccarların güvenle konaklamasını sağlamak isteyen Anadolu Selçuklu Devleti, yolların üzerine düzenli aralıklarla kervansaray adı verilen görkemli taş yapılar inşa ettirdi.\n\n' +
+              'Kervansarayların arasındaki mesafe genellikle otuz ile kırk kilometre arasında planlanırdı. Bu uzaklık, yüklü bir kervanın gün doğumu ile gün batımı arasında güvenle yürüyebileceği ortalama günlük yolculuk süresine karşılık geliyordu. Yorgun yolcular gün batmadan önce yüksek duvarlı ve sağlam kapılı bir kervansaraya ulaştığında yalnızca dinlenmek için bir oda değil, aynı zamanda sıcak yemek, temiz su ve sağlık hizmeti de bulabiliyordu. Üstelik bu hizmetlerin büyük bölümü üç gün boyunca hiçbir ücret alınmadan sunuluyordu.'
+          },
+          {
+            id: 'edebiyat',
+            title: 'Zaman, Hafıza ve Mektup Geleneği',
+            meta: 'Türk Dili ve Edebiyatı · 10. Sınıf',
+            content:
+              'İnsan hafızası, geçen zamanı bir saat kadranının soğuk ve ölçülü vuruşlarıyla değil, zihninde bıraktığı duygusal izlerle saklar. Çoğu zaman büyük bir tarih kitabının sayfaları arasında kaybolan dönemlerin ruhu, aslında çekmecelerin dibinde unutulmuş sararmış bir mektubun satırlarında yeniden nefes alır. Mektup türü, edebiyatımızda yalnızca uzaktaki bir dosta haber ulaştırmanın pratik bir aracı olarak değil, bireyin kendi iç dünyasıyla yüzleştiği samimi bir düşünme alanı olarak da önemli bir yere sahiptir.\n\n' +
+              'Bir yazar kurmaca bir mektup oluşturduğunda anlatıcı doğrudan okuyucunun karşısına geçiyormuş gibi bir yakınlık duygusu yaratır. Özellikle romancılar tarafından sıkça başvurulan bu yöntemde olaylar tek bir nesnel bakış açısıyla değil, mektubu kaleme alan kişinin sınırlı ve duygusal penceresinden aktarılır. Okuyucu ise satır aralarındaki boşlukları doldururken metnin pasif bir dinleyicisi olmaktan çıkarak anlamın inşasına aktif biçimde katılır.'
+          }
+        ];
+
+        var GLOSSARY = {
+          fotosentez: 'Bitkilerin güneş ışığı, su ve karbondioksit kullanarak kendi besinini üretme sürecidir.',
+          klorofil: 'Bitkilere yeşil rengini veren ve güneş ışığını yakalayan doğal maddedir.',
+          stoma: 'Yaprakların altında bulunan ve gaz alışverişini sağlayan çok küçük gözeneklerdir.',
+          karbondioksit: 'Canlıların solunumla dışarı verdiği ve bitkilerin besin yaparken kullandığı gazdır.',
+          oksijen: 'İnsanların ve hayvanların nefes alırken içine çektiği gazdır.',
+          glikoz: 'Bitkilerin büyümek ve enerji için ürettiği basit şeker türüdür.',
+          kervansaray: 'Eski ticaret yollarında yolcuların güvenle konakladığı büyük taş yapıdır.',
+          güzergâh: 'Bir yolculuk sırasında izlenen yol veya rotadır.',
+          tüccar: 'Mal alıp satarak ticaret yapan kişidir.',
+          anlatıcı: 'Bir hikâyeyi, romanı veya mektubu okuyucuya aktaran sestir.',
+          kurmaca: 'Gerçekten yaşanmamış, yazarın hayal gücüyle kurduğu hikâye dünyasıdır.',
+          nesnel: 'Kişisel duygulardan uzak, tarafsız bakış açısıdır.'
+        };
+
+        var SYNONYMS = [
+          ['bunun yanı sıra', 'ayrıca'], ['bununla birlikte', 'yine de'], ['buna rağmen', 'yine de'],
+          ['böylece', 'bu yüzden'], ['bu nedenle', 'bu yüzden'], ['bu sebeple', 'bu yüzden'],
+          ['dolayısıyla', 'bu yüzden'], ['ne var ki', 'ama'], ['ancak', 'ama'], ['fakat', 'ama'],
+          ['lakin', 'ama'], ['oysa', 'ama'], ['halbuki', 'ama'], ['hâlbuki', 'ama'], ['zira', 'çünkü'],
+          ['ayrıca', 'bir de'], ['üstelik', 'hem de'], ['kısacası', 'özetle'], ['neticede', 'sonuçta'],
+          ['sonuç olarak', 'sonuçta'], ['netice olarak', 'sonuçta'], ['mesela', 'örneğin'],
+          ['bilhassa', 'özellikle'], ['genellikle', 'çoğunlukla'], ['ekseriyetle', 'çoğunlukla'],
+          ['nadiren', 'seyrek'], ['derhal', 'hemen'], ['derhâl', 'hemen'], ['nihayet', 'sonunda'],
+          ['çeşitli', 'farklı'], ['muhtelif', 'farklı'], ['mühim', 'önemli'], ['ehemmiyetli', 'önemli'],
+          ['vazgeçilmez', 'çok önemli'], ['kıymetli', 'değerli'], ['faydalı', 'yararlı'],
+          ['zaruri', 'gerekli'], ['elzem', 'gerekli'], ['lüzumlu', 'gerekli'], ['zorunlu', 'gerekli'],
+          ['kâfi', 'yeterli'], ['kafi', 'yeterli'], ['muazzam', 'çok büyük'], ['devasa', 'çok büyük'],
+          ['ufak', 'küçük'], ['süratli', 'hızlı'], ['çevik', 'hızlı'], ['yegâne', 'tek'], ['yegane', 'tek'],
+          ['müşkül', 'zor'], ['çetin', 'zor'], ['karmaşık', 'zor'], ['basit', 'kolay'], ['berrak', 'net'],
+          ['aşikar', 'açık'], ['meçhul', 'bilinmeyen'], ['kadim', 'çok eski'], ['çağdaş', 'modern'],
+          ['güncel', 'yeni'], ['hakiki', 'gerçek'], ['suni', 'yapay'], ['tuhaf', 'garip'],
+          ['harika', 'çok güzel'], ['mükemmel', 'çok iyi'], ['meşhur', 'ünlü'], ['tanınmış', 'ünlü'],
+          ['yoksul', 'fakir'], ['varlıklı', 'zengin'], ['elverişli', 'uygun'], ['müsait', 'uygun'],
+          ['vakit', 'zaman'], ['devir', 'dönem'], ['asır', 'yüzyıl'], ['sene', 'yıl'], ['lisan', 'dil'],
+          ['izah', 'açıklama'], ['malumat', 'bilgi'], ['tecrübe', 'deneyim'], ['hadise', 'olay'],
+          ['mesele', 'sorun'], ['problem', 'sorun'], ['imkân', 'fırsat'], ['imkan', 'fırsat'],
+          ['olanak', 'fırsat'], ['netice', 'sonuç'], ['gaye', 'amaç'], ['hedef', 'amaç'],
+          ['maksat', 'amaç'], ['sebep', 'neden'], ['usul', 'yöntem'], ['metot', 'yöntem'],
+          ['kaide', 'kural'], ['nizam', 'düzen'], ['vazife', 'görev'], ['mesuliyet', 'sorumluluk'],
+          ['muhit', 'çevre'], ['memleket', 'ülke'], ['vatan', 'yurt'], ['millet', 'ulus'],
+          ['cemiyet', 'toplum'], ['şahıs', 'kişi'], ['birey', 'kişi'], ['fert', 'kişi'],
+          ['talebe', 'öğrenci'], ['muallim', 'öğretmen'], ['müessese', 'kurum'], ['vasıta', 'araç'],
+          ['müsabaka', 'yarışma'], ['ödül', 'armağan'], ['hediye', 'armağan'], ['tavsiye', 'öneri'],
+          ['ikaz', 'uyarı'], ['talep', 'istek'], ['müsaade', 'izin'], ['tedbir', 'önlem'],
+          ['çözüm', 'çare'], ['tesir', 'etki'], ['katkı', 'yardım'], ['destek', 'yardım'],
+          ['gayret', 'çaba'], ['vaziyet', 'durum'], ['şart', 'koşul'], ['tabiat', 'doğa'],
+          ['kâinat', 'evren'], ['sıhhat', 'sağlık'], ['keder', 'üzüntü'], ['sevinç', 'mutluluk'],
+          ['arzu', 'istek'], ['ümit', 'umut'], ['endişe', 'kaygı'], ['hürmet', 'saygı'],
+          ['muhabbet', 'sevgi'], ['hatıra', 'anı'], ['hakikat', 'gerçek'], ['sürat', 'hız'],
+          ['kıymet', 'değer'], ['fayda', 'yarar'], ['ziyan', 'zarar'], ['delil', 'kanıt'],
+          ['ispat', 'kanıt'], ['ihtiyaç', 'gereksinim'], ['öykü', 'hikâye'], ['konuk', 'misafir'],
+          ['muhtaçtır', 'gerekir'], ['ihtiyacı vardır', 'gerekir'], ['kanıtlamaktadır', 'gösteriyor'],
+          ['ortaya koymaktadır', 'gösteriyor'], ['gözlemledik', 'gördük'],
+          ['gerçekleşmektedir', 'oluyor'], ['gerçekleşti', 'oldu'], ['yapılmaktadır', 'yapılıyor'],
+          ['görülmektedir', 'görülüyor'], ['sağlamaktadır', 'sağlıyor'], ['devam etmektedir', 'sürüyor'],
+          ['kullanılmaktadır', 'kullanılıyor'], ['üretilmektedir', 'üretiliyor'],
+          ['yer almaktadır', 'vardır'], ['yardımcı olmaktadır', 'yardım ediyor'],
+          ['neden olmaktadır', 'yol açıyor'], ['önem taşımaktadır', 'önemlidir'],
+          ['tespit etmek', 'bulmak'], ['tespit edildi', 'bulundu'], ['muhafaza etmek', 'korumak'],
+          ['temin etmek', 'sağlamak'], ['faydalanmak', 'yararlanmak'], ['izah etmek', 'açıklamak'],
+          ['talep etmek', 'istemek'], ['müsaade etmek', 'izin vermek'], ['mikroskop yardımıyla', 'mikroskopla'],
+          ['karşılık geliyordu', 'denk geliyordu']
+        ].sort(function (a, b) { return b[0].length - a[0].length; });
+
+        var SYNONYM_MAP = {};
+        SYNONYMS.forEach(function (pair) { SYNONYM_MAP[pair[0].toLocaleLowerCase('tr-TR')] = pair[1]; });
+
+        var LEVEL3 = [
+          ['önemli bir yere sahiptir', 'çok önemlidir'], ['büyük önem taşır', 'çok önemlidir'],
+          ['adı verilir', 'denir'], ['olarak adlandırılır', 'denir'], ['inşa ettirdi', 'yaptırdı'],
+          ['sunuluyordu', 'veriliyordu'], ['kaleme alan kişinin', 'yazan kişinin'],
+          ['kullanılarak', 'ile'], ['yardımıyla', 'ile'], ['aracılığıyla', 'ile'],
+          ['nedeniyle', 'yüzünden'], ['sebebiyle', 'yüzünden'], ['yalnızca', 'sadece'],
+          ['söz konusu', 'bu'], ['meydana geldi', 'oldu'], ['meydana gelir', 'olur']
+        ];
+
+        var TR_VOWELS = new Set(['a','e','ı','i','o','ö','u','ü','â','î','û']);
+        var SYL_EXC = {
+          'öğretmen': ['öğ','ret','men'], 'öğrenciler': ['öğ','ren','ci','ler'],
+          'disleksi': ['dis','lek','si'], 'karmaşık': ['kar','ma','şık'],
+          'basitleştirir': ['ba','sit','leş','ti','rir'], 'yapay': ['ya','pay'],
+          'kontrol': ['kont','rol'], 'program': ['prog','ram']
+        };
+
+        var state = {
+          activeId: SAMPLES[0].id,
+          title: SAMPLES[0].title,
+          content: SAMPLES[0].content,
+          syllables: false,
+          ruler: false,
+          simplified: false
+        };
+
+        function escRe(v) { return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+        function trRe(phrase, suffix) {
+          return new RegExp('(?<![\\p{L}\\p{N}])' + escRe(phrase) + '(?![\\p{L}\\p{N}])' + (suffix || ''), 'giu');
+        }
+        function preserveCase(m, rep) {
+          if (!m || !rep) return rep;
+          var c = m[0];
+          if (c === c.toLocaleUpperCase('tr-TR') && c !== c.toLocaleLowerCase('tr-TR')) {
+            return rep[0].toLocaleUpperCase('tr-TR') + rep.slice(1);
+          }
+          return rep;
+        }
+        function splitSentences(text) {
+          return text
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(/(?<=[.!?…])\s+/)
+            .map(function (s) { return s.trim(); })
+            .filter(Boolean);
+        }
+        function countWords(text) {
+          var t = text.trim();
+          return t ? t.split(/\s+/).length : 0;
+        }
+        function ensureSentence(s) {
+          var clean = s.trim().replace(/[,;:]+$/, '').trim();
+          if (!clean) return '';
+          clean = clean[0].toLocaleUpperCase('tr-TR') + clean.slice(1);
+          if (!/[.!?…]$/.test(clean)) clean += '.';
+          return clean;
+        }
+        function splitLong(sentence, maxW) {
+          if (countWords(sentence) <= maxW) return ensureSentence(sentence);
+          var segs = sentence.split(/(?:;\s*|\s*:\s*|\s+(?:ancak|fakat|ama|çünkü|böylece|ayrıca|üstelik|yani)\s+)/iu);
+          var out = [];
+          segs.forEach(function (seg) {
+            seg = seg.trim();
+            if (!seg) return;
+            if (countWords(seg) <= maxW) { out.push(seg); return; }
+            var parts = seg.split(/,\s*/);
+            var cur = '';
+            parts.forEach(function (p) {
+              p = p.trim();
+              if (!p) return;
+              var cand = cur ? cur + ', ' + p : p;
+              if (countWords(cand) <= maxW) cur = cand;
+              else {
+                if (cur) out.push(cur);
+                if (countWords(p) > maxW) {
+                  var ws = p.split(/\s+/);
+                  for (var i = 0; i < ws.length; i += maxW) out.push(ws.slice(i, i + maxW).join(' '));
+                  cur = '';
+                } else cur = p;
+              }
+            });
+            if (cur) out.push(cur);
+          });
+          return out.map(ensureSentence).filter(Boolean).join(' ');
+        }
+        function simplifySentence(s, level) {
+          var out = s.trim();
+          out = out.replace(trRe('ve aynı zamanda'), 've');
+          out = out.replace(trRe('ancak'), 'ama');
+          out = out.replace(trRe('fakat'), 'ama');
+          out = out.replace(trRe('dolayısıyla'), 'bu yüzden');
+          if (level >= 2) {
+            SYNONYMS.forEach(function (pair) {
+              out = out.replace(trRe(pair[0]), function (m) { return preserveCase(m, pair[1]); });
+            });
+            out = out.replace(trRe('bulunmaktadır', '(?=\\s*[.!?…]?$)'), 'vardır');
+            out = out.replace(trRe('bulunur', '(?=\\s*[.!?…]?$)'), 'vardır');
+            out = out.replace(trRe('sürdürmektedir', '(?=\\s*[.!?…]?$)'), 'devam ediyor');
+          }
+          if (level >= 3) {
+            LEVEL3.forEach(function (pair) {
+              out = out.replace(trRe(pair[0]), function (m) { return preserveCase(m, pair[1]); });
+            });
+          }
+          out = out.replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+          return splitLong(out, 12);
+        }
+
+        function syllabify(raw) {
+          var low = raw.toLocaleLowerCase('tr-TR');
+          if (SYL_EXC[low]) {
+            var idx = 0;
+            return SYL_EXC[low].map(function (sy) {
+              var part = raw.slice(idx, idx + sy.length);
+              idx += sy.length;
+              return part;
+            });
+          }
+          var chars = Array.from(low);
+          var orig = Array.from(raw);
+          var vowels = [];
+          chars.forEach(function (ch, i) { if (TR_VOWELS.has(ch)) vowels.push(i); });
+          if (vowels.length <= 1) return [raw];
+          var splits = [];
+          for (var i = 0; i < vowels.length - 1; i++) {
+            var v1 = vowels[i], v2 = vowels[i + 1], b = v2 - v1 - 1;
+            if (b === 0) splits.push(v2);
+            else if (b === 1) splits.push(v1 + 1);
+            else if (b === 2) splits.push(v1 + 2);
+            else splits.push(v1 + 3);
+          }
+          var res = [], start = 0;
+          splits.forEach(function (sp) { res.push(orig.slice(start, sp).join('')); start = sp; });
+          res.push(orig.slice(start).join(''));
+          return res.filter(Boolean);
+        }
+
+        function makeWordButton(token, contextSentence) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'word-btn';
+          btn.title = 'Kelime anlamını gör';
+          btn.addEventListener('click', function () { openGlossary(token, contextSentence); });
+
+          if (!state.syllables) {
+            btn.textContent = token;
+            return btn;
+          }
+          var m = token.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}'’]+)([^\p{L}\p{N}]*)$/u);
+          if (!m) { btn.textContent = token; return btn; }
+          if (m[1]) btn.appendChild(document.createTextNode(m[1]));
+          var syls = syllabify(m[2]);
+          if (syls.length <= 1) {
+            btn.appendChild(document.createTextNode(m[2]));
+          } else {
+            syls.forEach(function (sy, idx) {
+              var span = document.createElement('span');
+              span.className = idx % 2 === 0 ? 'syl-a' : 'syl-b';
+              span.textContent = sy;
+              btn.appendChild(span);
+            });
+          }
+          if (m[3]) btn.appendChild(document.createTextNode(m[3]));
+          return btn;
+        }
+
+        function openGlossary(rawToken, sentence) {
+          var clean = rawToken.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+          if (!clean) return;
+          var key = clean.toLocaleLowerCase('tr-TR').split(/['’]/)[0];
+          var meaning = GLOSSARY[key];
+          if (!meaning) {
+            Object.keys(GLOSSARY).some(function (k) {
+              if (k.length >= 4 && key.startsWith(k)) { meaning = GLOSSARY[k]; return true; }
+              return false;
+            });
+          }
+          if (!meaning && SYNONYM_MAP[key]) {
+            meaning = '"' + clean + '" kelimesi günlük dilde daha sade olarak "' + SYNONYM_MAP[key] + '" anlamına gelir.';
+          }
+          if (!meaning) {
+            meaning = '"' + clean + '" bu cümlede metnin anlattığı olayı veya özelliği açıklayan bir kelimedir.';
+          }
+          document.getElementById('glossWord').textContent = clean;
+          document.getElementById('glossMeaning').textContent = meaning;
+          document.getElementById('glossExample').textContent = sentence ? 'Cümle: ' + sentence.slice(0, 140) : '';
+          document.getElementById('glossaryPop').classList.add('open');
+        }
+
+        function renderSamples() {
+          var box = document.getElementById('samplesContainer');
+          box.textContent = '';
+          SAMPLES.forEach(function (s) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sample-btn';
+            b.setAttribute('aria-pressed', String(state.activeId === s.id));
+            var sm = document.createElement('small');
+            sm.textContent = s.meta + ' · ' + countWords(s.content) + ' kelime';
+            var st = document.createElement('strong');
+            st.textContent = s.title;
+            b.appendChild(sm);
+            b.appendChild(st);
+            b.addEventListener('click', function () {
+              state.activeId = s.id;
+              state.title = s.title;
+              state.content = s.content;
+              state.simplified = false;
+              renderAll();
+            });
+            box.appendChild(b);
+          });
+        }
+
+        function renderReader() {
+          var prose = document.getElementById('readerProse');
+          prose.textContent = '';
+          prose.classList.toggle('simplified-font', state.simplified);
+          document.getElementById('fontBadge').textContent = state.simplified
+            ? 'Font: OpenDyslexic'
+            : 'Font: Times New Roman';
+          document.getElementById('activeTitle').textContent = state.title;
+          var sents = splitSentences(state.content);
+          document.getElementById('textStats').textContent = countWords(state.content) + ' kelime · ' + sents.length + ' cümle';
+
+          state.content.split(/\n\s*\n/).forEach(function (paraText) {
+            var clean = paraText.trim();
+            if (!clean) return;
+            var p = document.createElement('p');
+            clean.split(/(\s+)/).forEach(function (tok) {
+              if (/^\s+$/.test(tok)) p.appendChild(document.createTextNode(tok));
+              else p.appendChild(makeWordButton(tok, clean));
+            });
+            prose.appendChild(p);
+          });
+        }
+
+        function renderAll() {
+          renderSamples();
+          renderReader();
+          if (!state.simplified) {
+            document.getElementById('compareSection').classList.add('hidden');
+          }
+        }
+
+        function getLocalVoices() {
+          if (!('speechSynthesis' in window)) return [];
+          return window.speechSynthesis.getVoices().filter(function (v) {
+            return v.localService === true && v.lang.toLowerCase().startsWith('tr') && !/google|cloud|online/i.test(v.name);
+          });
+        }
+
+        document.getElementById('themeSelect').addEventListener('change', function (e) {
+          document.documentElement.setAttribute('data-theme', e.target.value);
+        });
+        document.getElementById('toggleInputBtn').addEventListener('click', function () {
+          document.getElementById('customInputPanel').classList.toggle('hidden');
+        });
+        document.getElementById('txtFileInput').addEventListener('change', function (e) {
+          var f = e.target.files && e.target.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function () {
+            state.activeId = 'custom';
+            state.title = f.name.replace(/\.txt$/i, '');
+            state.content = String(reader.result || '').trim();
+            state.simplified = false;
+            document.getElementById('customInputPanel').classList.add('hidden');
+            renderAll();
+          };
+          reader.readAsText(f, 'utf-8');
+        });
+        document.getElementById('applyCustomBtn').addEventListener('click', function () {
+          var body = document.getElementById('customBody').value.trim();
+          if (!body) return;
+          state.activeId = 'custom';
+          state.title = document.getElementById('customTitle').value.trim() || 'Kendi Metnim';
+          state.content = body;
+          state.simplified = false;
+          document.getElementById('customInputPanel').classList.add('hidden');
+          renderAll();
+        });
+        document.getElementById('syllableBtn').addEventListener('click', function (e) {
+          state.syllables = !state.syllables;
+          e.currentTarget.setAttribute('aria-pressed', String(state.syllables));
+          renderReader();
+        });
+        document.getElementById('rulerBtn').addEventListener('click', function (e) {
+          state.ruler = !state.ruler;
+          e.currentTarget.setAttribute('aria-pressed', String(state.ruler));
+          document.getElementById('ruler').classList.toggle('active', state.ruler);
+        });
+        document.getElementById('readerBox').addEventListener('mousemove', function (e) {
+          if (!state.ruler) return;
+          var rect = e.currentTarget.getBoundingClientRect();
+          document.getElementById('ruler').style.top = Math.max(0, e.clientY - rect.top - 23) + 'px';
+        });
+        document.getElementById('sizeRange').addEventListener('input', function (e) {
+          document.getElementById('readerProse').style.fontSize = e.target.value + 'px';
+          document.getElementById('sizeVal').textContent = e.target.value + 'px';
+        });
+        document.getElementById('lineRange').addEventListener('input', function (e) {
+          document.getElementById('readerProse').style.lineHeight = e.target.value;
+          document.getElementById('lineVal').textContent = e.target.value;
+        });
+        document.getElementById('letterRange').addEventListener('input', function (e) {
+          document.getElementById('readerProse').style.letterSpacing = e.target.value + 'em';
+          document.getElementById('letterVal').textContent = e.target.value + 'em';
+        });
+        document.getElementById('simplifyBtn').addEventListener('click', function () {
+          var level = Number(document.getElementById('levelSelect').value);
+          var list = document.getElementById('compareList');
+          list.textContent = '';
+          splitSentences(state.content).forEach(function (orig, idx) {
+            var simp = simplifySentence(orig, level);
+            var row = document.createElement('div');
+            row.className = 'compare-row';
+
+            var c1 = document.createElement('div');
+            c1.className = 'compare-col-orig';
+            var l1 = document.createElement('p'); l1.className = 'col-label'; l1.textContent = 'Orijinal Cümle ' + (idx + 1);
+            var t1 = document.createElement('p'); t1.style.margin = '0'; t1.textContent = orig;
+            c1.appendChild(l1); c1.appendChild(t1);
+
+            var c2 = document.createElement('div');
+            c2.className = 'compare-col-simp';
+            var l2 = document.createElement('p'); l2.className = 'col-label'; l2.textContent = 'Sadeleştirilmiş Cümle ' + (idx + 1);
+            var t2 = document.createElement('p'); t2.style.margin = '0';
+            simp.split(/(\s+)/).forEach(function (tok) {
+              if (/^\s+$/.test(tok)) t2.appendChild(document.createTextNode(tok));
+              else t2.appendChild(makeWordButton(tok, simp));
+            });
+            c2.appendChild(l2); c2.appendChild(t2);
+
+            row.appendChild(c1); row.appendChild(c2);
+            list.appendChild(row);
+          });
+          state.simplified = true;
+          renderReader();
+          document.getElementById('compareSection').classList.remove('hidden');
+        });
+        document.getElementById('resetFontBtn').addEventListener('click', function () {
+          state.simplified = false;
+          renderAll();
+        });
+        document.getElementById('glossClose').addEventListener('click', function () {
+          document.getElementById('glossaryPop').classList.remove('open');
+        });
+        document.getElementById('speakBtn').addEventListener('click', function () {
+          var status = document.getElementById('ttsStatus');
+          var voices = getLocalVoices();
+          if (voices.length === 0) {
+            status.textContent = 'Bu cihazda yerel Türkçe sistem sesi bulunamadı (bulut sesi çağrılmaz). Yerleşik çevrimdışı eSpeak-NG sesi için ana ReadEase uygulamasını kullanın.';
+            return;
+          }
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(state.content);
+          u.voice = voices[0];
+          u.lang = voices[0].lang || 'tr-TR';
+          status.textContent = 'Yerel ses ile okunuyor: ' + voices[0].name;
+          u.onend = function () { status.textContent = ''; };
+          window.speechSynthesis.speak(u);
+        });
+        document.getElementById('stopSpeakBtn').addEventListener('click', function () {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          document.getElementById('ttsStatus').textContent = '';
+        });
+
+        renderAll();
+      })();
+    </script>
+  </body>
+</html>

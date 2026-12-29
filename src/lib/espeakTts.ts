@@ -53,14 +53,29 @@ let workerInstance: EspeakWorkerInstance | null = null;
 
 async function ensureEspeak(): Promise<{ mod: EspeakModule; worker: EspeakWorkerInstance }> {
   if (!modulePromise) {
-    // Vite'ın public/ altındaki ESM modülünü paketlemesini engelle; doğrudan /tts/ üzerinden yükle.
-    const url = '/tts/espeak-ng.js';
-    modulePromise = (import(/* @vite-ignore */ url) as Promise<{ default: () => Promise<EspeakModule> }>)
-      .then((m) => m.default())
-      .catch((err) => {
-        modulePromise = null;
-        throw err;
-      });
+    // Vite dev sunucusu public/ altındaki dosyaların doğrudan import edilmesini engeller.
+    // Aynı kökenden fetch ile okuyup import.meta.url'yi mutlak /tts/ adresine sabitleyerek Blob ESM olarak yükleriz.
+    modulePromise = (async () => {
+      const scriptUrl = new URL('/tts/espeak-ng.js', window.location.origin).href;
+      const res = await fetch(scriptUrl);
+      if (!res.ok) {
+        throw new Error(`Yerel TTS betiği yüklenemedi (${res.status})`);
+      }
+      const source = (await res.text()).replaceAll('import.meta.url', JSON.stringify(scriptUrl));
+      const blob = new Blob([source], { type: 'text/javascript' });
+      const blobUrl = URL.createObjectURL(blob);
+      try {
+        const mod = (await import(/* @vite-ignore */ blobUrl)) as {
+          default: () => Promise<EspeakModule>;
+        };
+        return await mod.default();
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    })().catch((err) => {
+      modulePromise = null;
+      throw err;
+    });
   }
   const mod = await modulePromise;
   if (!workerInstance) {
