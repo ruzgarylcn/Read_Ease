@@ -33,6 +33,10 @@ async function runTests() {
   assert.equal(termExistsInText('fotosentez', 'fotosentezin hızı'), true, 'Kök+ek eşleşmeli');
   assert.equal(termExistsInText('tüccar', 'tüccarlar geldi'), true, 'tüccarlar eşleşmeli');
   assert.equal(escapeRegex('a.b'), 'a\\.b', 'Nokta karakteri kaçışlanmalı');
+  assert.equal(escapeRegex('M.Ö.'), 'M\\.Ö\\.', 'Türkçe kısaltma noktaları kaçışlanmalı');
+  assert.equal(escapeRegex('a(b)+'), 'a\\(b\\)\\+', 'Parantez/artı kaçışlanmalı');
+  assert.equal(termExistsInText('m.ö.', 'm.ö. 700 yılında'), true);
+  assert.equal(termExistsInText('m.ö.', 'xm.ö. 700'), false);
 
   const d1Cesit = await simplifyWithRuleEngine('Çeşitlilik önemlidir.', 2, false, undefined, undefined, 0);
   assert.ok(

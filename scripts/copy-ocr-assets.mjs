@@ -99,7 +99,7 @@ function main() {
 
   const manifest = {
     generatedBy: 'scripts/copy-ocr-assets.mjs',
-    langSource: path.relative(ROOT, langSrc).replaceAll('\\', '/'),
+    langSource: path.relative(ROOT, langSrc).split(path.sep).join('/'),
     files: entries,
   };
 
