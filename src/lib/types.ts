@@ -1,6 +1,7 @@
 export type ThemeId = 'cream' | 'blue' | 'mint' | 'dark';
 
 export type FontId =
+  | 'Times New Roman'
   | 'OpenDyslexic'
   | 'Lexend'
   | 'Atkinson Hyperlegible'

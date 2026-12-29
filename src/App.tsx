@@ -27,6 +27,7 @@ export default function App() {
     settingsOpen,
     setSettingsOpen,
     settings,
+    simplification,
     localModelInfo,
     setLocalModelInfo,
     updateSettings,
@@ -57,7 +58,8 @@ export default function App() {
     const root = document.documentElement;
     root.setAttribute('data-theme', settings.theme);
     root.classList.toggle('dark', settings.theme === 'dark');
-    root.style.setProperty('--re-reader-font', getFontCss(settings.fontFamily));
+    const activeReaderFont = simplification ? 'OpenDyslexic' : settings.fontFamily;
+    root.style.setProperty('--re-reader-font', getFontCss(activeReaderFont));
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       const colors = {
@@ -68,7 +70,7 @@ export default function App() {
       };
       metaTheme.setAttribute('content', colors[settings.theme]);
     }
-  }, [settings.theme, settings.fontFamily]);
+  }, [settings.theme, settings.fontFamily, simplification]);
 
   // A4: Geçerli okuma süresi yalnızca belirtilen tüm koşullar sağlanırken artar.
   useEffect(() => {

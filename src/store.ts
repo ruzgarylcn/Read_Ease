@@ -15,10 +15,11 @@ import { SAMPLE_TEXTS } from './lib/sampleTexts';
 import { countWords } from './lib/textUtils';
 
 const STORAGE_KEY = 'readease_state_v1';
+const FONT_MIGRATION_KEY = 'readease_font_tnr_v1';
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
   theme: 'cream',
-  fontFamily: 'OpenDyslexic',
+  fontFamily: 'Times New Roman',
   fontSize: 20,
   lineHeight: 1.7,
   letterSpacing: 0.05,
@@ -68,6 +69,19 @@ const initialSettings: ReaderSettings = {
   ...DEFAULT_SETTINGS,
   ...(persisted.settings ?? {}),
 };
+// Önceki varsayılanı (OpenDyslexic) taşıyan mevcut oturumları bir kez Times New Roman'a geçir.
+if (typeof window !== 'undefined') {
+  try {
+    if (!window.localStorage.getItem(FONT_MIGRATION_KEY)) {
+      if (initialSettings.fontFamily === 'OpenDyslexic') {
+        initialSettings.fontFamily = 'Times New Roman';
+      }
+      window.localStorage.setItem(FONT_MIGRATION_KEY, '1');
+    }
+  } catch {
+    // Depolama erişilemiyorsa varsayılanla devam et
+  }
+}
 const initialLibrary: LibraryText[] =
   Array.isArray(persisted.library) && persisted.library.length > 0
     ? persisted.library

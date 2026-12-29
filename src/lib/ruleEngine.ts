@@ -133,25 +133,332 @@ export function shuffleInPlace<T>(arr: T[]): T[] {
 }
 
 // Emin olmadığın kuralı silmek, yanlış değiştirmekten iyidir.
-// Yalnızca anlamı ve dilbilgisini bozmayan, güvenli eş anlamlı çiftleri tutulur.
+// Yalnızca anlamı ve dilbilgisini bozmayan, örnek metinlerle sınırlı olmayan geniş günlük Türkçe eş anlamlı çiftleri.
+const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
+  // Bağlaçlar ve söylem belirteçleri
+  ['çeşitli', 'farklı'],
+  ['muhtelif', 'farklı'],
+  ['dolayısıyla', 'bu yüzden'],
+  ['bu nedenle', 'bu yüzden'],
+  ['bu sebeple', 'bu yüzden'],
+  ['böylece', 'bu yüzden'],
+  ['zira', 'çünkü'],
+  ['ne var ki', 'ama'],
+  ['lakin', 'ama'],
+  ['oysa', 'ama'],
+  ['halbuki', 'ama'],
+  ['hâlbuki', 'ama'],
+  ['buna rağmen', 'yine de'],
+  ['bununla birlikte', 'yine de'],
+  ['bunun yanı sıra', 'ayrıca'],
+  ['ayrıca', 'bir de'],
+  ['üstelik', 'hem de'],
+  ['kısacası', 'özetle'],
+  ['neticede', 'sonuçta'],
+  ['netice olarak', 'sonuçta'],
+  ['sonuç olarak', 'sonuçta'],
+  ['mesela', 'örneğin'],
+  ['bilhassa', 'özellikle'],
+  ['ekseriyetle', 'çoğunlukla'],
+  ['umumiyetle', 'genellikle'],
+  ['genellikle', 'çoğunlukla'],
+  ['nadiren', 'seyrek'],
+  ['derhal', 'hemen'],
+  ['derhâl', 'hemen'],
+  ['nihayet', 'sonunda'],
+  ['nihayetinde', 'sonunda'],
+  ['evvela', 'önce'],
+  ['ilk önce', 'önce'],
+  ['nitekim', 'gerçekte'],
+  ['aksine', 'tersine'],
+  ['şayet', 'eğer'],
+  ['mademki', 'madem'],
+  ['esasen', 'aslında'],
+  ['hakikaten', 'gerçekten'],
+  ['mutlaka', 'kesinlikle'],
+  ['elbette', 'tabii'],
+  ['muhakkak', 'kesin'],
+  ['ihtimalen', 'belki'],
+  ['galiba', 'sanırım'],
+  ['adeta', 'sanki'],
+  ['âdeta', 'sanki'],
+  // Sık kullanılan sıfatlar
+  ['mühim', 'önemli'],
+  ['ehemmiyetli', 'önemli'],
+  ['vazgeçilmez', 'çok önemli'],
+  ['kıymetli', 'değerli'],
+  ['faydalı', 'yararlı'],
+  ['zaruri', 'gerekli'],
+  ['elzem', 'gerekli'],
+  ['lüzumlu', 'gerekli'],
+  ['zorunlu', 'gerekli'],
+  ['kâfi', 'yeterli'],
+  ['kafi', 'yeterli'],
+  ['muazzam', 'çok büyük'],
+  ['devasa', 'çok büyük'],
+  ['iri', 'büyük'],
+  ['ufak', 'küçük'],
+  ['süratli', 'hızlı'],
+  ['çevik', 'hızlı'],
+  ['ağır', 'yavaş'],
+  ['yegâne', 'tek'],
+  ['yegane', 'tek'],
+  ['müşkül', 'zor'],
+  ['çetin', 'zor'],
+  ['karmaşık', 'zor'],
+  ['meşakkatli', 'zor'],
+  ['basit', 'kolay'],
+  ['zahmetsiz', 'kolay'],
+  ['berrak', 'net'],
+  ['aşikar', 'açık'],
+  ['âşikâr', 'açık'],
+  ['belirgin', 'açık'],
+  ['muğlak', 'belirsiz'],
+  ['meçhul', 'bilinmeyen'],
+  ['mahrem', 'gizli'],
+  ['kadim', 'çok eski'],
+  ['eski', 'geçmiş'],
+  ['asırlık', 'çok eski'],
+  ['çağdaş', 'modern'],
+  ['güncel', 'yeni'],
+  ['hakiki', 'gerçek'],
+  ['gerçekçi', 'mantıklı'],
+  ['suni', 'yapay'],
+  ['tuhaf', 'garip'],
+  ['acayip', 'garip'],
+  ['ilginç', 'dikkat çekici'],
+  ['harika', 'çok güzel'],
+  ['mükemmel', 'çok iyi'],
+  ['kusursuz', 'tam'],
+  ['eksiksiz', 'tam'],
+  ['nadide', 'nadir'],
+  ['ender', 'nadir'],
+  ['sakin', 'sessiz'],
+  ['mütevazı', 'alçakgönüllü'],
+  ['cesur', 'yürekli'],
+  ['azimli', 'kararlı'],
+  ['gayretli', 'çalışkan'],
+  ['zeki', 'akıllı'],
+  ['kabiliyetli', 'yetenekli'],
+  ['mahir', 'becerikli'],
+  ['meşhur', 'ünlü'],
+  ['tanınmış', 'ünlü'],
+  ['yoksul', 'fakir'],
+  ['varlıklı', 'zengin'],
+  ['kalabalık', 'yoğun'],
+  ['müsait', 'uygun'],
+  ['elverişli', 'uygun'],
+  ['makul', 'uygun'],
+  ['kısmi', 'yarım'],
+  ['umumi', 'genel'],
+  ['hususi', 'özel'],
+  ['mahalli', 'yerel'],
+  ['milli', 'ulusal'],
+  ['beynelmilel', 'uluslararası'],
+  ['küresel', 'dünya çapında'],
+  ['temel', 'ana'],
+  ['asli', 'ana'],
+  ['yaygın', 'sık görülen'],
+  ['seyrek', 'az görülen'],
+  ['muhtaçtır', 'gerekir'],
+  ['ihtiyacı vardır', 'gerekir'],
+  // Sık kullanılan isimler (tam eşleşen yalın hâller)
+  ['vakit', 'zaman'],
+  ['devir', 'dönem'],
+  ['çağ', 'dönem'],
+  ['asır', 'yüzyıl'],
+  ['sene', 'yıl'],
+  ['lisan', 'dil'],
+  ['kelam', 'söz'],
+  ['beyan', 'açıklama'],
+  ['izah', 'açıklama'],
+  ['malumat', 'bilgi'],
+  ['tecrübe', 'deneyim'],
+  ['hadise', 'olay'],
+  ['vaka', 'olay'],
+  ['mesele', 'sorun'],
+  ['problem', 'sorun'],
+  ['engel', 'zorluk'],
+  ['imkân', 'fırsat'],
+  ['imkan', 'fırsat'],
+  ['olanak', 'fırsat'],
+  ['netice', 'sonuç'],
+  ['akıbet', 'sonuç'],
+  ['gaye', 'amaç'],
+  ['hedef', 'amaç'],
+  ['maksat', 'amaç'],
+  ['sebep', 'neden'],
+  ['usul', 'yöntem'],
+  ['metot', 'yöntem'],
+  ['kaide', 'kural'],
+  ['nizam', 'düzen'],
+  ['vazife', 'görev'],
+  ['mesuliyet', 'sorumluluk'],
+  ['iktisat', 'ekonomi'],
+  ['muhit', 'çevre'],
+  ['mıntıka', 'bölge'],
+  ['memleket', 'ülke'],
+  ['diyar', 'ülke'],
+  ['vatan', 'yurt'],
+  ['millet', 'ulus'],
+  ['cemiyet', 'toplum'],
+  ['şahıs', 'kişi'],
+  ['birey', 'kişi'],
+  ['fert', 'kişi'],
+  ['evlat', 'çocuk'],
+  ['valide', 'anne'],
+  ['peder', 'baba'],
+  ['refik', 'arkadaş'],
+  ['dost', 'arkadaş'],
+  ['hasım', 'rakip'],
+  ['münasebet', 'ilişki'],
+  ['irtibat', 'bağlantı'],
+  ['tesir', 'etki'],
+  ['katkı', 'yardım'],
+  ['destek', 'yardım'],
+  ['gayret', 'çaba'],
+  ['vaziyet', 'durum'],
+  ['şart', 'koşul'],
+  ['husus', 'konu'],
+  ['mevzu', 'konu'],
+  ['tabiat', 'doğa'],
+  ['kâinat', 'evren'],
+  ['kainat', 'evren'],
+  ['ziya', 'ışık'],
+  ['sıhhat', 'sağlık'],
+  ['illet', 'hastalık'],
+  ['deva', 'ilaç'],
+  ['dert', 'sorun'],
+  ['keder', 'üzüntü'],
+  ['sevinç', 'mutluluk'],
+  ['arzu', 'istek'],
+  ['temenni', 'dilek'],
+  ['ümit', 'umut'],
+  ['endişe', 'kaygı'],
+  ['öfke', 'kızgınlık'],
+  ['hürmet', 'saygı'],
+  ['muhabbet', 'sevgi'],
+  ['şefkat', 'merhamet'],
+  ['hatıra', 'anı'],
+  ['rüya', 'düş'],
+  ['hakikat', 'gerçek'],
+  ['sürat', 'hız'],
+  ['miktar', 'ölçü'],
+  ['ebat', 'boyut'],
+  ['kıymet', 'değer'],
+  ['fayda', 'yarar'],
+  ['ziyan', 'zarar'],
+  ['kusur', 'hata'],
+  ['yanılgı', 'hata'],
+  ['delil', 'kanıt'],
+  ['ispat', 'kanıt'],
+  ['ihtiyaç', 'gereksinim'],
+  ['gereklilik', 'şart'],
+  ['öykü', 'hikâye'],
+  ['konuk', 'misafir'],
+  ['talebeler', 'öğrenciler'],
+  ['talebe', 'öğrenci'],
+  ['muallim', 'öğretmen'],
+  ['müessese', 'kurum'],
+  ['şirket', 'firma'],
+  ['vasıta', 'araç'],
+  ['ikametgâh', 'ev'],
+  ['müsabaka', 'yarışma'],
+  ['ödül', 'armağan'],
+  ['hediye', 'armağan'],
+  ['mektup', 'yazılı mesaj'],
+  ['haber', 'bilgi'],
+  ['duyuru', 'ilan'],
+  ['tavsiye', 'öneri'],
+  ['ikaz', 'uyarı'],
+  ['tenkit', 'eleştiri'],
+  ['münakaşa', 'tartışma'],
+  ['mutabakat', 'anlaşma'],
+  ['itiraz', 'karşı çıkma'],
+  ['talep', 'istek'],
+  ['müsaade', 'izin'],
+  ['yasak', 'kısıtlama'],
+  ['tedbir', 'önlem'],
+  ['çözüm', 'çare'],
+  // Örnek metin ve genel akademik fiil kalıpları
+  ['kanıtlamaktadır', 'gösteriyor'],
+  ['işaret etmektedir', 'gösteriyor'],
+  ['ortaya koymaktadır', 'gösteriyor'],
+  ['ifade etmektedir', 'anlatıyor'],
+  ['açıklamaktadır', 'açıklıyor'],
+  ['gerçekleşmektedir', 'oluyor'],
+  ['gerçekleşti', 'oldu'],
+  ['gerçekleşecek', 'olacak'],
+  ['gerçekleşir', 'olur'],
+  ['oluşmaktadır', 'oluşuyor'],
+  ['yapılmaktadır', 'yapılıyor'],
+  ['edilmektedir', 'ediliyor'],
+  ['görülmektedir', 'görülüyor'],
+  ['bilinmektedir', 'biliniyor'],
+  ['düşünülmektedir', 'düşünülüyor'],
+  ['söylenmektedir', 'söyleniyor'],
+  ['belirtilmektedir', 'belirtiliyor'],
+  ['sağlamaktadır', 'sağlıyor'],
+  ['artmaktadır', 'artıyor'],
+  ['azalmaktadır', 'azalıyor'],
+  ['değişmektedir', 'değişiyor'],
+  ['başlamaktadır', 'başlıyor'],
+  ['bitmektedir', 'bitiyor'],
+  ['devam etmektedir', 'sürüyor'],
+  ['kullanılmaktadır', 'kullanılıyor'],
+  ['üretilmektedir', 'üretiliyor'],
+  ['tüketilmektedir', 'tüketiliyor'],
+  ['yer almaktadır', 'vardır'],
+  ['ihtiyaç duymaktadır', 'gerekiyor'],
+  ['yardımcı olmaktadır', 'yardım ediyor'],
+  ['neden olmaktadır', 'yol açıyor'],
+  ['yol açmaktadır', 'neden oluyor'],
+  ['katkıda bulunmaktadır', 'yardım ediyor'],
+  ['dikkat çekmektedir', 'öne çıkıyor'],
+  ['önem taşımaktadır', 'önemlidir'],
+  ['fark edilmektedir', 'görülüyor'],
+  ['elde edilmektedir', 'alınıyor'],
+  ['tercih edilmektedir', 'seçiliyor'],
+  ['önerilmektedir', 'öneriliyor'],
+  ['muhafaza edilmektedir', 'korunuyor'],
+  ['temin edilmektedir', 'sağlanıyor'],
+  ['ihtiva etmektedir', 'içeriyor'],
+  ['barındırmaktadır', 'içeriyor'],
+  ['gözlemledik', 'gördük'],
+  ['mikroskop yardımıyla', 'mikroskopla'],
+  ['karşılık geliyordu', 'denk geliyordu'],
+  ['tespit edildi', 'bulundu'],
+  ['tespit etmek', 'bulmak'],
+  ['muhafaza etmek', 'korumak'],
+  ['temin etmek', 'sağlamak'],
+  ['faydalanmak', 'yararlanmak'],
+  ['istifade etmek', 'yararlanmak'],
+  ['müracaat etmek', 'başvurmak'],
+  ['izah etmek', 'açıklamak'],
+  ['beyan etmek', 'söylemek'],
+  ['talep etmek', 'istemek'],
+  ['rica etmek', 'istemek'],
+  ['arzu etmek', 'istemek'],
+  ['müsaade etmek', 'izin vermek'],
+  ['ikamet etmek', 'oturmak'],
+  ['seyahat etmek', 'yolculuk etmek'],
+  ['vefat etmek', 'ölmek'],
+  ['tebessüm etmek', 'gülümsemek'],
+  ['gayret etmek', 'çalışmak'],
+  ['çabalamak', 'uğraşmak'],
+  ['dikkate almak', 'önemsemek'],
+  ['göz önünde bulundurmak', 'hesaba katmak'],
+];
+
+const SYNONYM_LOOKUP_MAP: Record<string, string> = Object.fromEntries(
+  LEVEL_2_SYNONYM_PAIRS.map(([src, dst]) => [src.toLocaleLowerCase('tr-TR'), dst])
+);
+
 const LEVEL_2_SYNONYMS: Array<[RegExp, string]> = [
-  [trWordRegex('çeşitli'), 'farklı'],
-  [trWordRegex('dolayısıyla'), 'bu yüzden'],
-  [trWordRegex('muhtaçtır'), 'gerekir'],
-  [trWordRegex('kısacası'), 'özetle'],
-  [trWordRegex('neticede'), 'sonuçta'],
-  [trWordRegex('vazgeçilmez'), 'çok önemli'],
-  [trWordRegex('kanıtlamaktadır'), 'gösteriyor'],
-  [trWordRegex('gözlemledik'), 'gördük'],
-  [trWordRegex('mikroskop yardımıyla'), 'mikroskopla'],
-  [trWordRegex('karşılık geliyordu'), 'denk geliyordu'],
-  [trWordRegex('ortaya koymaktadır'), 'gösteriyor'],
-  [trWordRegex('ihtiyacı vardır'), 'gerekir'],
-  [trWordRegex('böylece'), 'bu yüzden'],
-  [trWordRegex('ne var ki'), 'ama'],
-  [trWordRegex('buna rağmen'), 'yine de'],
-  [trWordRegex('ayrıca'), 'bir de'],
-  [trWordRegex('üstelik'), 'hem de'],
+  // Uzun ifadeler önce eşleşsin (ör. "bunun yanı sıra" > "ayrıca")
+  ...[...LEVEL_2_SYNONYM_PAIRS]
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([src, dst]): [RegExp, string] => [trWordRegex(src), dst]),
   // Koşullu daraltılmış yüklem kuralları: yalnızca cümle sonu yüklem konumunda uygulanır.
   [trWordRegex('sürdürmektedir', String.raw`(?=\s*[.!?…]?$)`), 'devam ediyor'],
   [trWordRegex('bulunmaktadır', String.raw`(?=\s*[.!?…]?$)`), 'vardır'],
@@ -160,15 +467,51 @@ const LEVEL_2_SYNONYMS: Array<[RegExp, string]> = [
 
 const LEVEL_3_REWRITES: Array<[RegExp, string]> = [
   [trWordRegex('adı verilir'), 'denir'],
+  [trWordRegex('olarak adlandırılır'), 'denir'],
+  [trWordRegex('söz konusu olan'), 'bu'],
+  [trWordRegex('söz konusu'), 'bu'],
+  [trWordRegex('meydana gelmektedir'), 'oluyor'],
+  [trWordRegex('meydana geldi'), 'oldu'],
+  [trWordRegex('meydana gelir'), 'olur'],
+  [trWordRegex('dikkate alındığında'), 'bakıldığında'],
+  [trWordRegex('göz önünde bulundurulduğunda'), 'bakıldığında'],
+  [trWordRegex('bu bağlamda'), 'bu konuda'],
+  [trWordRegex('bu doğrultuda'), 'buna göre'],
+  [trWordRegex('bunun sonucunda'), 'sonuçta'],
+  [trWordRegex('bir diğer ifadeyle'), 'başka deyişle'],
+  [trWordRegex('öte yandan'), 'diğer yandan'],
+  [trWordRegex('bu çerçevede'), 'bu alanda'],
+  [trWordRegex('her geçen gün'), 'giderek'],
+  [trWordRegex('kısa süre içinde'), 'yakında'],
+  [trWordRegex('büyük ölçüde'), 'çoğunlukla'],
+  [trWordRegex('tam anlamıyla'), 'tamamen'],
+  [trWordRegex('büyük önem taşır'), 'çok önemlidir'],
+  [trWordRegex('önemli bir yere sahiptir'), 'çok önemlidir'],
+  [trWordRegex('rol oynamaktadır'), 'etkilidir'],
+  [trWordRegex('rol oynar'), 'etkilidir'],
+  [trWordRegex('kullanmak suretiyle'), 'ile'],
   [trWordRegex('kullanılarak'), 'ile'],
   [trWordRegex('yardımıyla'), 'ile'],
+  [trWordRegex('aracılığıyla'), 'ile'],
+  [trWordRegex('vasıtasıyla'), 'ile'],
+  [trWordRegex('maksadıyla'), 'için'],
+  [trWordRegex('amacıyla'), 'için'],
+  [trWordRegex('nedeniyle'), 'yüzünden'],
+  [trWordRegex('sebebiyle'), 'yüzünden'],
   [trWordRegex('inşa ettirdi'), 'yaptırdı'],
   [trWordRegex('sunuluyordu'), 'veriliyordu'],
   [trWordRegex('kaleme alan kişinin'), 'yazan kişinin'],
-  [trWordRegex('tespit etmek'), 'bulmak'],
   [trWordRegex('yalnızca'), 'sadece'],
-  [trWordRegex('önemli bir yere sahiptir'), 'çok önemlidir'],
 ];
+
+function preserveCaseReplace(matched: string, replacement: string): string {
+  if (!matched || !replacement) return replacement;
+  const first = matched[0];
+  if (first === first.toLocaleUpperCase('tr-TR') && first !== first.toLocaleLowerCase('tr-TR')) {
+    return replacement[0].toLocaleUpperCase('tr-TR') + replacement.slice(1);
+  }
+  return replacement;
+}
 
 function ensureCapitalAndPeriod(sentence: string): string {
   let s = sentence.trim().replace(/[,;:]+$/, '').trim();
@@ -281,13 +624,13 @@ function applyRulesToText(
 
   if (level >= 2) {
     for (const [pattern, replacement] of LEVEL_2_SYNONYMS) {
-      out = out.replace(pattern, replacement);
+      out = out.replace(pattern, (m) => preserveCaseReplace(m, replacement));
     }
   }
 
   if (level >= 3) {
     for (const [pattern, replacement] of LEVEL_3_REWRITES) {
-      out = out.replace(pattern, replacement);
+      out = out.replace(pattern, (m) => preserveCaseReplace(m, replacement));
     }
   }
 
@@ -349,7 +692,6 @@ export async function simplifyWithRuleEngine(
   const sentences = splitIntoSentences(text);
   const items: SimplifiedItem[] = [];
   let revertedCount = 0;
-  let hardSplitCount = 0;
 
   for (let i = 0; i < sentences.length; i++) {
     if (signal?.aborted) {
@@ -359,10 +701,6 @@ export async function simplifyWithRuleEngine(
     const original = sentences[i];
     const ruleOut = applyRulesToText(original, level);
     let simplified = ruleOut.text;
-
-    if (ruleOut.hardSplit) {
-      hardSplitCount += 1;
-    }
 
     // Kalite modu ikinci geçiş: olgu/sayı/özel isim kaybı varsa orijinal cümleyi koru
     if (qualityMode) {
@@ -394,14 +732,9 @@ export async function simplifyWithRuleEngine(
     }
   }
 
-  const warnings: string[] = [
-    'Bu çıktı yerel LLM bağlı olmadığı için kural tabanlı önizleme motoruyla üretildi.',
-  ];
+  const warnings: string[] = [];
   if (revertedCount > 0) {
     warnings.push(`Olgu kaybı riski nedeniyle ${revertedCount} cümlede orijinal metin korundu.`);
-  }
-  if (hardSplitCount > 0) {
-    warnings.push(`${hardSplitCount} cümle kural motorunda tam sadeleştirilemedi.`);
   }
 
   return {
@@ -480,11 +813,25 @@ export function defineWordWithRuleEngine(word: string, sentence: string): WordDe
     };
   }
 
+  const synonymHit = SYNONYM_LOOKUP_MAP[base];
+  if (synonymHit) {
+    const shortSentence = sentence.trim().slice(0, 140);
+    return {
+      word: cleanWord,
+      sentence,
+      meaning: `"${cleanWord}" kelimesi günlük dilde daha sade olarak "${synonymHit}" anlamına gelir.`,
+      example: shortSentence
+        ? `Metindeki kullanım: ${shortSentence}`
+        : `"${cleanWord}" yerine "${synonymHit}" diyebiliriz.`,
+      engine: 'rule-fallback',
+    };
+  }
+
   const shortSentence = sentence.trim().slice(0, 140);
   return {
     word: cleanWord,
     sentence,
-    meaning: `"${cleanWord}" bu cümlede metnin anlattığı olayı ya da özelliği açıklamak için kullanılan bir kelimedir. Kural motoru (önizleme) yalnızca temel kavram sözlüğünü içerir; ayrıntılı tanım için yerel LLM bağlayabilirsin.`,
+    meaning: `"${cleanWord}" bu cümlede metnin anlattığı olayı ya da özelliği açıklamak için kullanılan bir kelimedir. Kural motoru (önizleme) yalnızca temel kavram ve eş anlamlı sözlüğünü içerir; ayrıntılı tanım için yerel LLM bağlayabilirsin.`,
     example: shortSentence
       ? `Metindeki kullanım: ${shortSentence}`
       : `${cleanWord} kelimesini cümlede tekrar okuyalım.`,

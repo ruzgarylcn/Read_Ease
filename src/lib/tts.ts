@@ -1,8 +1,11 @@
+import { synthesizeLocalTurkish } from './espeakTts';
+
 /**
  * Gizlilik öncelikli TTS katmanı.
  * KRİTİK: Web Speech API içinde YALNIZCA voice.localService === true olan sesler kullanılır.
  * Chrome "Google ..." bulut sesleri kesinlikle filtrelenir ve ASLA çağrılmaz.
- * Cihazda yerel Türkçe ses yoksa isteğe bağlı olarak yerel backend /api/tts (Piper WAV) kullanılır.
+ * Cihazda yerel Türkçe ses yoksa yerel backend /api/tts (Piper WAV) veya
+ * tarayıcı içi çevrimdışı eSpeak-NG Türkçe WASM sesi kullanılır.
  */
 
 export interface LocalVoiceInfo {
@@ -94,11 +97,55 @@ export async function requestPiperWav(
   }
 }
 
+async function playWavBlobUrl(
+  wavUrl: string,
+  onPlayingChange: (playing: boolean) => void,
+  onWarning: (msg: string | null) => void
+): Promise<boolean> {
+  // Beklerken başka bir oynatma başladıysa/durdurulduysa temizle
+  if (activeFallbackPlayingCb !== onPlayingChange) {
+    URL.revokeObjectURL(wavUrl);
+    return true;
+  }
+
+  const audio = new Audio(wavUrl);
+  activeFallbackAudio = audio;
+  activeFallbackUrl = wavUrl;
+
+  const finish = () => {
+    if (activeFallbackUrl === wavUrl) {
+      releaseActiveFallbackAudio();
+    } else {
+      URL.revokeObjectURL(wavUrl);
+    }
+    if (activeFallbackPlayingCb === onPlayingChange) {
+      activeFallbackPlayingCb = null;
+      onPlayingChange(false);
+    }
+  };
+
+  audio.onended = finish;
+  audio.onerror = () => {
+    finish();
+    onWarning('Yerel ses oynatılamadı, tekrar deneyelim.');
+  };
+
+  try {
+    await audio.play();
+    return true;
+  } catch {
+    finish();
+    onWarning('Yerel ses oynatılamadı, tekrar deneyelim.');
+    return false;
+  }
+}
+
 /**
  * Özet ve sözlük "Dinle" düğmeleri için ortak yerel seslendirme yardımcısı.
  * Öncelik 1: Yerel Türkçe Web Speech sesi (voice.localService === true).
  * Öncelik 2: Yerel backend Piper TTS (/api/tts WAV).
- * Hiçbiri yoksa Türkçe uyarı üretir; bulut sesi ASLA çağrılmaz.
+ * Öncelik 3: Yerleşik çevrimdışı eSpeak-NG WASM Türkçe sesi.
+ * Bulut sesi ASLA çağrılmaz.
  */
 export async function speakTextWithFallback(opts: {
   text: string;
@@ -139,55 +186,25 @@ export async function speakTextWithFallback(opts: {
     return;
   }
 
+  activeFallbackPlayingCb = onPlayingChange;
+  onPlayingChange(true);
+
   if (piperAvailable) {
-    activeFallbackPlayingCb = onPlayingChange;
-    onPlayingChange(true);
     const wavUrl = await requestPiperWav(backendUrl, cleanText, rate);
-    if (!wavUrl) {
-      if (activeFallbackPlayingCb === onPlayingChange) activeFallbackPlayingCb = null;
-      onPlayingChange(false);
-      onWarning('Bu cihazda yerel Türkçe ses bulunamadı');
-      return;
-    }
-
-    // Beklerken başka bir oynatma başladıysa/durdurulduysa temizle
-    if (activeFallbackPlayingCb !== onPlayingChange) {
-      URL.revokeObjectURL(wavUrl);
-      return;
-    }
-
-    const audio = new Audio(wavUrl);
-    activeFallbackAudio = audio;
-    activeFallbackUrl = wavUrl;
-
-    const finish = () => {
-      if (activeFallbackUrl === wavUrl) {
-        releaseActiveFallbackAudio();
-      } else {
-        URL.revokeObjectURL(wavUrl);
-      }
-      if (activeFallbackPlayingCb === onPlayingChange) {
-        activeFallbackPlayingCb = null;
-        onPlayingChange(false);
-      }
-    };
-
-    audio.onended = finish;
-    audio.onerror = () => {
-      finish();
-      onWarning('Bu cihazda yerel Türkçe ses bulunamadı');
-    };
-
-    try {
-      await audio.play();
-      return;
-    } catch {
-      finish();
-      onWarning('Bu cihazda yerel Türkçe ses bulunamadı');
+    if (wavUrl) {
+      await playWavBlobUrl(wavUrl, onPlayingChange, onWarning);
       return;
     }
   }
 
+  // Yerleşik çevrimdışı Türkçe WASM sesi (dış ağ isteği yok)
+  const synth = await synthesizeLocalTurkish(cleanText, rate);
+  if (synth?.wavUrl) {
+    await playWavBlobUrl(synth.wavUrl, onPlayingChange, onWarning);
+    return;
+  }
+
+  if (activeFallbackPlayingCb === onPlayingChange) activeFallbackPlayingCb = null;
   onPlayingChange(false);
   onWarning('Bu cihazda yerel Türkçe ses bulunamadı');
 }

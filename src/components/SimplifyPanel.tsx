@@ -35,6 +35,8 @@ interface SimplifyPanelProps {
   onSpeakSummary: (text: string) => void;
   ttsNotice: string | null;
   syllableColors: boolean;
+  originalFontCss: string;
+  originalFontFamily: string;
   fontCss: string;
   fontFamily: string;
   fontSize: number;
@@ -94,6 +96,8 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
   onSpeakSummary,
   ttsNotice,
   syllableColors,
+  originalFontCss,
+  originalFontFamily,
   fontCss,
   fontFamily,
   fontSize,
@@ -339,7 +343,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
             <div>
               <h3 className="text-lg font-bold">Cümle Hizalı Karşılaştırma</h3>
               <p className="mt-0.5 text-xs font-medium" style={{ color: 'var(--re-text-muted)' }}>
-                Görünüm fontu: {fontFamily}
+                Orijinal: {originalFontFamily} · Sadeleştirilmiş: {fontFamily}
               </p>
             </div>
             <span className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
@@ -361,7 +365,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
                   <p
                     className="re-reader-prose"
                     style={{
-                      fontFamily: fontCss,
+                      fontFamily: originalFontCss,
                       fontSize: `${Math.max(16, fontSize - 2)}px`,
                       lineHeight,
                       letterSpacing: `${letterSpacing}em`,

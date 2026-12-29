@@ -24,7 +24,7 @@ import { SimplifyPanel } from './SimplifyPanel';
 import { TtsPlayer } from './TtsPlayer';
 import { WordGlossary } from './WordGlossary';
 import { CameraCapture } from './CameraCapture';
-import { getLocalTurkishVoices, speakTextWithFallback } from '../lib/tts';
+import { speakTextWithFallback } from '../lib/tts';
 
 function renderSyllableWord(token: string, enabled: boolean): React.ReactNode {
   if (!enabled) return token;
@@ -121,7 +121,18 @@ export const ReaderView: React.FC = () => {
     [activeTextContent]
   );
   const wordCount = useMemo(() => countWords(activeTextContent), [activeTextContent]);
-  const readerFontCss = getFontCss(settings.fontFamily);
+  const originalFontCss = getFontCss(settings.fontFamily);
+  const openDyslexicCss = getFontCss('OpenDyslexic');
+  const isSimplifiedView = Boolean(simplification) || streamItems.length > 0;
+  const activeReaderFontId = isSimplifiedView ? 'OpenDyslexic' : settings.fontFamily;
+  const readerFontCss = isSimplifiedView ? openDyslexicCss : originalFontCss;
+
+  // Aktif metin değiştiğinde önceki akış öğelerini temizle ki font tekrar başlangıç fontuna dönsün.
+  useEffect(() => {
+    setStreamItems([]);
+    setSimplifyError(null);
+    setCanFallbackToRule(false);
+  }, [activeTextId]);
 
   const useLocalBackend = settings.preferLocalBackend && localModelInfo.connected;
   const activeEngineLabel = useLocalBackend ? localModelInfo.engineName : 'Kural motoru (önizleme)';
@@ -341,7 +352,6 @@ export const ReaderView: React.FC = () => {
   };
 
   const currentHighlightSentence = ttsSentenceIdx ?? activeSentenceIdx;
-  const localVoicesAvailable = getLocalTurkishVoices().length > 0;
   const shownSeconds =
     readingState === 'finished' && completedReadingSeconds !== null
       ? completedReadingSeconds
@@ -836,7 +846,7 @@ export const ReaderView: React.FC = () => {
           <span className="inline-flex items-center gap-1.5">
             <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
-              Font: {settings.fontFamily} · {settings.fontSize}px · Cümlede ←/→ kelime, Enter sözlük
+              Font: {activeReaderFontId} · {settings.fontSize}px · Cümlede ←/→ kelime, Enter sözlük
             </span>
           </span>
           {renderReadingControls()}
@@ -865,8 +875,10 @@ export const ReaderView: React.FC = () => {
         onSpeakSummary={(txt) => speakSingleText(txt)}
         ttsNotice={ttsNotice}
         syllableColors={settings.syllableColors}
-        fontCss={readerFontCss}
-        fontFamily={settings.fontFamily}
+        originalFontCss={originalFontCss}
+        originalFontFamily={settings.fontFamily}
+        fontCss={openDyslexicCss}
+        fontFamily="OpenDyslexic"
         fontSize={settings.fontSize}
         lineHeight={settings.lineHeight}
         letterSpacing={settings.letterSpacing}
@@ -882,7 +894,7 @@ export const ReaderView: React.FC = () => {
           setGlossaryLoading(false);
         }}
         onSpeak={speakSingleText}
-        canSpeak={localVoicesAvailable || localModelInfo.piperAvailable}
+        canSpeak={true}
         ttsNotice={ttsNotice}
       />
 

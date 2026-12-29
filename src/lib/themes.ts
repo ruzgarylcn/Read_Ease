@@ -53,6 +53,12 @@ export interface FontMeta {
 
 export const FONTS: FontMeta[] = [
   {
+    id: 'Times New Roman',
+    label: 'Times New Roman',
+    cssFamily: '"Times New Roman", Times, Georgia, serif',
+    note: 'Orijinal metin varsayılan fontu (sistem)',
+  },
+  {
     id: 'OpenDyslexic',
     label: 'OpenDyslexic',
     cssFamily: '"OpenDyslexic", "Lexend", "Verdana", "Arial", sans-serif',

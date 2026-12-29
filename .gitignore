@@ -26,6 +26,10 @@ readease/models/*
 public/ocr/*
 !public/ocr/README.md
 
+# Üretilen yerel TTS varlıkları (npm run copy-tts-assets ile üretilir)
+public/tts/*
+!public/tts/README.md
+
 # Yerel veritabanı ve ortam dosyaları
 *.db
 *.sqlite

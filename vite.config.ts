@@ -49,6 +49,18 @@ export default defineConfig(() => {
           // Harici CDN/font önbellekleme kasıtlı olarak yok; tüm varlıklar yereldir.
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs,wasm,gz}'],
           maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
+          runtimeCaching: [
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/tts/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'readease-local-tts',
+                expiration: {
+                  maxEntries: 4,
+                },
+              },
+            },
+          ],
         },
         devOptions: {
           enabled: true,
