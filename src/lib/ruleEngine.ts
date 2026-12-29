@@ -106,19 +106,21 @@ const TERM_GLOSSARY: Record<string, { meaning: string; example: string }> = {
 };
 
 // Türkçe güvenli kelime sınırı: ASCII \b yerine Unicode harf/rakam denetimi kullanır.
-function escapeRegex(value: string): string {
+export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function trWordRegex(phrase: string, suffix = ''): RegExp {
-  return new RegExp(`(?<![\\p{L}\\p{N}])${phrase}(?![\\p{L}\\p{N}])${suffix}`, 'giu');
+  return new RegExp(
+    String.raw`(?<![\p{L}\p{N}])${escapeRegex(phrase)}(?![\p{L}\p{N}])${suffix}`,
+    'giu'
+  );
 }
 
 // Türkçe güvenli terim eşleştirme: ASCII \b KULLANILMAZ.
-// Kök eşleşmesi serbest (fotosentez -> fotosentezin), ama önek yanlış eşleşmesi engellenir.
+// Kök eşleşmesi serbest (fotosentez → fotosentezin); önek yanlış eşleşmesi yasak.
 export function termExistsInText(term: string, lowerText: string): boolean {
-  const escaped = escapeRegex(term);
-  return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}`, 'iu').test(lowerText);
+  return new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegex(term)}`, 'iu').test(lowerText);
 }
 
 // Fisher-Yates yerinde karıştırma
@@ -151,9 +153,9 @@ const LEVEL_2_SYNONYMS: Array<[RegExp, string]> = [
   [trWordRegex('ayrıca'), 'bir de'],
   [trWordRegex('üstelik'), 'hem de'],
   // Koşullu daraltılmış yüklem kuralları: yalnızca cümle sonu yüklem konumunda uygulanır.
-  [trWordRegex('sürdürmektedir', '(?=\\s*[.!?…]?$)'), 'devam ediyor'],
-  [trWordRegex('bulunmaktadır', '(?=\\s*[.!?…]?$)'), 'vardır'],
-  [trWordRegex('bulunur', '(?=\\s*[.!?…]?$)'), 'vardır'],
+  [trWordRegex('sürdürmektedir', String.raw`(?=\s*[.!?…]?$)`), 'devam ediyor'],
+  [trWordRegex('bulunmaktadır', String.raw`(?=\s*[.!?…]?$)`), 'vardır'],
+  [trWordRegex('bulunur', String.raw`(?=\s*[.!?…]?$)`), 'vardır'],
 ];
 
 const LEVEL_3_REWRITES: Array<[RegExp, string]> = [

@@ -46,8 +46,13 @@ export interface LibraryText {
   subject: string;
   content: string;
   wordCount: number;
-  source: 'ornek' | 'ogretmen' | 'kullanici';
+  source: 'ornek' | 'ogretmen' | 'kullanici' | 'kamera' | 'gorsel';
   createdAt: string;
+}
+
+export interface OcrResult {
+  text: string;
+  confidence: number;
 }
 
 export interface SimplifiedItem {

@@ -100,6 +100,7 @@ export interface ReadEaseState {
   localModelInfo: LocalModelInfo;
   teacherUnlocked: boolean;
   lastSessionSyncNote: string | null;
+  fontWarning: boolean;
 
   setActiveView: (view: AppView) => void;
   setSettingsOpen: (open: boolean) => void;
@@ -132,6 +133,7 @@ export interface ReadEaseState {
   }) => Promise<ReadingSession>;
   setLocalModelInfo: (info: LocalModelInfo) => void;
   setTeacherUnlocked: (unlocked: boolean) => void;
+  setFontWarning: (warn: boolean) => void;
   clearAllData: () => Promise<void>;
 }
 
@@ -163,6 +165,7 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
   },
   teacherUnlocked: false,
   lastSessionSyncNote: null,
+  fontWarning: false,
 
   setActiveView: (activeView) => set({ activeView }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
@@ -355,6 +358,7 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
 
   setLocalModelInfo: (localModelInfo) => set({ localModelInfo }),
   setTeacherUnlocked: (teacherUnlocked) => set({ teacherUnlocked }),
+  setFontWarning: (fontWarning) => set({ fontWarning }),
 
   clearAllData: async () => {
     const state = get();

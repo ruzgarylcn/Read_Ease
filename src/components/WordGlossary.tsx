@@ -123,7 +123,12 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
               <p className="text-sm font-semibold" style={{ color: 'var(--re-text-muted)' }}>
                 Anlamı
               </p>
-              <p className="mt-1 text-lg leading-relaxed re-reader-prose">{definition.meaning}</p>
+              <p
+                className="mt-1 text-lg re-reader-prose"
+                style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+              >
+                {definition.meaning}
+              </p>
             </div>
 
             {definition.example && (
@@ -137,7 +142,12 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
                 <p className="text-sm font-semibold" style={{ color: 'var(--re-text-muted)' }}>
                   Örnek cümle
                 </p>
-                <p className="mt-1 text-base leading-relaxed re-reader-prose">{definition.example}</p>
+                <p
+                  className="mt-1 text-base re-reader-prose"
+                  style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+                >
+                  {definition.example}
+                </p>
               </div>
             )}
 
@@ -160,7 +170,7 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
               </span>
             </div>
 
-            {!canSpeak && ttsNotice && (
+            {ttsNotice && (!canSpeak || ttsNotice.includes('bulunamadı')) && (
               <p
                 className="rounded-lg border px-4 py-2.5 text-sm font-medium"
                 style={{

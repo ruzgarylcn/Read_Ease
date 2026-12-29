@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   enforceEntityPreservation,
+  escapeRegex,
   extractGlossaryFromText,
   generateQuizWithRuleEngine,
   simplifyWithRuleEngine,
@@ -26,6 +27,52 @@ async function runTests() {
   // Önek/alt-string yanlış eşleşme testi
   assert.equal(termExistsInText('klorofil', 'klor maddesi'), false);
   assert.equal(termExistsInText('klorofil', 'klorofilik yapı'), true);
+
+  // === D1: Unicode regex ters-bölü ve kaçış onarım vektörleri ===
+  assert.equal(termExistsInText('fotosentez', 'antifotosentez'), false, 'Önek yanlış eşleşmemeli');
+  assert.equal(termExistsInText('fotosentez', 'fotosentezin hızı'), true, 'Kök+ek eşleşmeli');
+  assert.equal(termExistsInText('tüccar', 'tüccarlar geldi'), true, 'tüccarlar eşleşmeli');
+  assert.equal(escapeRegex('a.b'), 'a\\.b', 'Nokta karakteri kaçışlanmalı');
+
+  const d1Cesit = await simplifyWithRuleEngine('Çeşitlilik önemlidir.', 2, false, undefined, undefined, 0);
+  assert.ok(
+    d1Cesit.items[0].simplified.includes('Çeşitlilik'),
+    '"Çeşitlilik" korunmalı ("farklılık" olmamalı)'
+  );
+  assert.ok(
+    !d1Cesit.items[0].simplified.toLocaleLowerCase('tr-TR').includes('farklılık'),
+    '"farklılık" üretilmemeli'
+  );
+
+  const d1BulunurSpace = await simplifyWithRuleEngine(
+    'Burada su bulunur .',
+    2,
+    false,
+    undefined,
+    undefined,
+    0
+  );
+  assert.ok(
+    d1BulunurSpace.items[0].simplified.includes('vardır'),
+    '"Burada su bulunur ." → "vardır" uygulanmalı'
+  );
+
+  const d1Bulunurss = await simplifyWithRuleEngine(
+    'Metinde bulunurss ifadesi geçti.',
+    2,
+    false,
+    undefined,
+    undefined,
+    0
+  );
+  assert.ok(
+    d1Bulunurss.items[0].simplified.includes('bulunurss'),
+    '"bulunurss" kelimesinde bulunur→vardır uygulanmamalı'
+  );
+  assert.ok(
+    !d1Bulunurss.items[0].simplified.includes('vardırss'),
+    '"vardırss" üretilmemeli'
+  );
 
   const g5 = extractGlossaryFromText(
     'Fotosentez, klorofil, stoma, karbondioksit, oksijen, glikoz, kervansaray, güzergâh, tüccar, medrese, anlatıcı, monolog.'
@@ -135,7 +182,7 @@ async function runTests() {
     ['chunk_start', 'items', 'done']
   );
 
-  console.log('Başarılı: ruleEngine (A1/A2/A3/A5) ve SSE parse testlerinin tamamı geçti.');
+  console.log('Başarılı: ruleEngine (A1/A2/A3/A5/D1) ve SSE parse testlerinin tamamı geçti.');
 }
 
 runTests().catch((err) => {

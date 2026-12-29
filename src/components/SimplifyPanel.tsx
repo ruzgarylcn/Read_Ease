@@ -36,6 +36,7 @@ interface SimplifyPanelProps {
   ttsNotice: string | null;
   syllableColors: boolean;
   fontCss: string;
+  fontFamily: string;
   fontSize: number;
   lineHeight: number;
   letterSpacing: number;
@@ -94,6 +95,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
   ttsNotice,
   syllableColors,
   fontCss,
+  fontFamily,
   fontSize,
   lineHeight,
   letterSpacing,
@@ -334,7 +336,12 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
             className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b pb-3"
             style={{ borderColor: 'var(--re-border)' }}
           >
-            <h3 className="text-lg font-bold">Cümle Hizalı Karşılaştırma</h3>
+            <div>
+              <h3 className="text-lg font-bold">Cümle Hizalı Karşılaştırma</h3>
+              <p className="mt-0.5 text-xs font-medium" style={{ color: 'var(--re-text-muted)' }}>
+                Görünüm fontu: {fontFamily}
+              </p>
+            </div>
             <span className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
               {result ? `${result.engineLabel} · Seviye ${result.level}` : activeEngineLabel}
             </span>

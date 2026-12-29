@@ -241,7 +241,10 @@ export const QuizPanel: React.FC = () => {
                   borderColor: 'var(--re-border)',
                 }}
               >
-                <legend className="px-1 text-lg font-bold leading-relaxed">
+                <legend
+                  className="px-1 text-lg font-bold"
+                  style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+                >
                   {qIdx + 1}. {question.q}
                 </legend>
                 <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
@@ -276,7 +279,11 @@ export const QuizPanel: React.FC = () => {
                         <span className="font-bold re-tabular">
                           {['A', 'B', 'C', 'D'][oIdx]}.
                         </span>
-                        <span>{opt}</span>
+                        <span
+                          style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+                        >
+                          {opt}
+                        </span>
                       </button>
                     );
                   })}

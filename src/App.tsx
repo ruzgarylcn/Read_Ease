@@ -3,6 +3,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useReadEaseStore } from './store';
 import { AppView } from './lib/types';
 import { probeLocalBackend } from './lib/api';
+import { getFontCss } from './lib/themes';
 import { ReaderView } from './components/ReaderView';
 import { QuizPanel } from './components/QuizPanel';
 import { MetricsPanel } from './components/MetricsPanel';
@@ -51,11 +52,12 @@ export default function App() {
     });
   }, [settings.backendUrl, setLocalModelInfo, updateSettings]);
 
-  // Tema değişkenlerini <html> üzerinde uygula
+  // Tema ve okuyucu fontu değişkenlerini <html> üzerinde uygula
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-theme', settings.theme);
     root.classList.toggle('dark', settings.theme === 'dark');
+    root.style.setProperty('--re-reader-font', getFontCss(settings.fontFamily));
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       const colors = {
@@ -66,7 +68,7 @@ export default function App() {
       };
       metaTheme.setAttribute('content', colors[settings.theme]);
     }
-  }, [settings.theme]);
+  }, [settings.theme, settings.fontFamily]);
 
   // A4: Geçerli okuma süresi yalnızca belirtilen tüm koşullar sağlanırken artar.
   useEffect(() => {

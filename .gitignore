@@ -21,6 +21,10 @@ readease/models/*
 *.onnx.json
 *.sha256
 
+# Üretilen yerel OCR varlıkları (npm run copy-ocr-assets ile üretilir)
+public/ocr/*
+!public/ocr/README.md
+
 # Yerel veritabanı ve ortam dosyaları
 *.db
 *.sqlite

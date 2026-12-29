@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
+  Camera,
   CheckCircle2,
   FileText,
   Focus,
@@ -22,7 +23,8 @@ import { SimplifiedItem, WordDefinition } from '../lib/types';
 import { SimplifyPanel } from './SimplifyPanel';
 import { TtsPlayer } from './TtsPlayer';
 import { WordGlossary } from './WordGlossary';
-import { getLocalTurkishVoices, stopAllSpeech } from '../lib/tts';
+import { CameraCapture } from './CameraCapture';
+import { getLocalTurkishVoices, speakTextWithFallback } from '../lib/tts';
 
 function renderSyllableWord(token: string, enabled: boolean): React.ReactNode {
   if (!enabled) return token;
@@ -79,6 +81,8 @@ export const ReaderView: React.FC = () => {
   } = useReadEaseStore();
 
   const [inputOpen, setInputOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const cameraBtnRef = useRef<HTMLButtonElement | null>(null);
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteBody, setPasteBody] = useState('');
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
@@ -260,28 +264,17 @@ export const ReaderView: React.FC = () => {
   };
 
   const speakSingleText = (text: string) => {
-    const localVoices = getLocalTurkishVoices();
-    if (localVoices.length === 0) {
-      setTtsNotice('Bu cihazda yerel Türkçe ses bulunamadı');
-      return;
-    }
-    setTtsNotice(null);
-    stopAllSpeech();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = localVoices[0].voice;
-    utterance.lang = localVoices[0].lang || 'tr-TR';
-    utterance.rate = settings.speechRate;
-    setSummarySpeaking(true);
-    setTtsPlaying(true);
-    utterance.onend = () => {
-      setSummarySpeaking(false);
-      setTtsPlaying(false);
-    };
-    utterance.onerror = () => {
-      setSummarySpeaking(false);
-      setTtsPlaying(false);
-    };
-    window.speechSynthesis.speak(utterance);
+    void speakTextWithFallback({
+      text,
+      rate: settings.speechRate,
+      backendUrl: settings.backendUrl,
+      piperAvailable: localModelInfo.piperAvailable,
+      onPlayingChange: (playing) => {
+        setSummarySpeaking(playing);
+        setTtsPlaying(playing);
+      },
+      onWarning: setTtsNotice,
+    });
   };
 
   const handleWordClick = async (rawToken: string, sentence: string) => {
@@ -481,6 +474,11 @@ export const ReaderView: React.FC = () => {
               >
                 <span className="text-xs font-medium" style={{ color: 'var(--re-text-muted)' }}>
                   {item.subject} · {item.gradeLabel} · {item.wordCount} kelime
+                  {item.source === 'kamera'
+                    ? ' · Kamera'
+                    : item.source === 'gorsel'
+                      ? ' · Görsel'
+                      : ''}
                 </span>
                 <span className="mt-1 text-base font-bold leading-snug">{item.title}</span>
               </button>
@@ -506,22 +504,38 @@ export const ReaderView: React.FC = () => {
                 <h2 className="text-lg font-bold">Kendi Metnini Ekle</h2>
               </div>
 
-              <label
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
-                style={{
-                  backgroundColor: 'var(--re-accent)',
-                  color: 'var(--re-accent-text)',
-                }}
-              >
-                <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{pdfBusy ? 'Okunuyor...' : '.txt veya .pdf Seç'}</span>
-                <input
-                  type="file"
-                  accept=".txt,.pdf"
-                  onChange={(e) => void handleFileUpload(e)}
-                  className="sr-only"
-                />
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCameraOpen(true)}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: 'var(--re-bg)',
+                    borderColor: 'var(--re-accent)',
+                    color: 'var(--re-accent)',
+                  }}
+                >
+                  <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Kamerayla Tara</span>
+                </button>
+
+                <label
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
+                  style={{
+                    backgroundColor: 'var(--re-accent)',
+                    color: 'var(--re-accent-text)',
+                  }}
+                >
+                  <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{pdfBusy ? 'Okunuyor...' : '.txt veya .pdf Seç'}</span>
+                  <input
+                    type="file"
+                    accept=".txt,.pdf"
+                    onChange={(e) => void handleFileUpload(e)}
+                    className="sr-only"
+                  />
+                </label>
+              </div>
             </div>
 
             {pdfNotice && (
@@ -639,6 +653,21 @@ export const ReaderView: React.FC = () => {
         >
           <Focus className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Odak Modu</span>
+        </button>
+
+        <button
+          ref={cameraBtnRef}
+          type="button"
+          onClick={() => setCameraOpen(true)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          style={{
+            backgroundColor: 'var(--re-surface)',
+            borderColor: 'var(--re-accent)',
+            color: 'var(--re-accent)',
+          }}
+        >
+          <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Kamerayla Tara</span>
         </button>
 
         <form onSubmit={handleLookupSubmit} className="ml-auto flex items-center gap-2">
@@ -837,6 +866,7 @@ export const ReaderView: React.FC = () => {
         ttsNotice={ttsNotice}
         syllableColors={settings.syllableColors}
         fontCss={readerFontCss}
+        fontFamily={settings.fontFamily}
         fontSize={settings.fontSize}
         lineHeight={settings.lineHeight}
         letterSpacing={settings.letterSpacing}
@@ -852,8 +882,18 @@ export const ReaderView: React.FC = () => {
           setGlossaryLoading(false);
         }}
         onSpeak={speakSingleText}
-        canSpeak={localVoicesAvailable}
+        canSpeak={localVoicesAvailable || localModelInfo.piperAvailable}
         ttsNotice={ttsNotice}
+      />
+
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        returnFocusRef={cameraBtnRef}
+        onComplete={({ title, text, source, gradeLabel }) => {
+          setCustomText(title, text, true, gradeLabel, 'Belge', source);
+          setInputOpen(false);
+        }}
       />
     </div>
   );

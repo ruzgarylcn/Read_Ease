@@ -1,6 +1,6 @@
 {
   "name": "ReadEase",
   "description": "Disleksi tanılı öğrenciler için tamamen çevrimdışı, gizlilik odaklı Türkçe okuma asistanı.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": []
 }

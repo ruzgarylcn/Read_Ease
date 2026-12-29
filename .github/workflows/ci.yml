@@ -22,6 +22,9 @@ jobs:
       - name: Bağımlılıkları yükle
         run: npm ci
 
+      - name: Yerel OCR varlıklarını kopyala
+        run: npm run copy-ocr-assets
+
       - name: TypeScript kontrolü
         run: npm run lint
 
@@ -35,6 +38,9 @@ jobs:
             echo "HATA: Üretim dist/index.html script-src içinde 'unsafe-inline' kaldı!"
             exit 1
           fi
+
+      - name: OCR varlık ve SHA-256 doğrulaması
+        run: node scripts/verify-ocr-assets.mjs
 
   backend:
     name: Backend (Python 3.11 Core Tests)

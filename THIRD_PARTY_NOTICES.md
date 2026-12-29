@@ -32,6 +32,9 @@ Modeller `readease/scripts/setup_model.py` ile tek seferlik kurulur veya USB ile
 - **Zustand**: MIT
 - **lucide-react**: ISC
 - **pdfjs-dist (Mozilla PDF.js)**: Apache-2.0
+- **tesseract.js**: Apache-2.0
+- **tesseract.js-core**: Apache-2.0
+- **@tesseract.js-data/tur (tessdata_fast)**: Apache-2.0
 - **FastAPI / Pydantic / Uvicorn / httpx / pytest**: MIT / BSD-3-Clause
 - **llama-cpp-python**: MIT
 - **psutil**: BSD-3-Clause

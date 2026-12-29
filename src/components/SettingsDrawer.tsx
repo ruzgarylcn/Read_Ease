@@ -9,7 +9,7 @@ interface SettingsDrawerProps {
 }
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }) => {
-  const { settings, settingsOpen, setSettingsOpen, updateSettings, localModelInfo } =
+  const { settings, settingsOpen, setSettingsOpen, updateSettings, localModelInfo, fontWarning } =
     useReadEaseStore();
   const drawerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -142,6 +142,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }
                 </option>
               ))}
             </select>
+            {fontWarning && (
+              <p className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--re-warn)' }}>
+                OpenDyslexic yüklenemedi; yedek font kullanılıyor.
+              </p>
+            )}
           </div>
 
           {/* Boyut ve Aralıklar */}
