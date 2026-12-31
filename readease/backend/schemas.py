@@ -6,7 +6,7 @@ import json
 import re
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 
 class SimplifyItem(BaseModel):
@@ -50,34 +50,6 @@ class DefineResponse(BaseModel):
     example: str = ""
 
 
-class QuizRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=60000)
-    retry: bool = False
-
-
-class QuizQuestion(BaseModel):
-    q: str
-    options: list[str] = Field(min_length=4, max_length=4)
-    answer_index: int = Field(ge=0, le=3)
-    explanation: str
-
-    @field_validator("options")
-    @classmethod
-    def check_options_non_empty(cls, value: list[str]) -> list[str]:
-        if any(not item.strip() for item in value):
-            raise ValueError("Quiz seçenekleri boş olamaz.")
-        return value
-
-
-class QuizResponse(BaseModel):
-    questions: list[QuizQuestion]
-
-
-class TtsRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=4000)
-    rate: float = Field(default=1.0, ge=0.6, le=1.4)
-
-
 class SessionRecord(BaseModel):
     oturum_id: str
     ogrenci_kodu: str
@@ -88,8 +60,8 @@ class SessionRecord(BaseModel):
     sure_sn: int = Field(ge=1)
     kelime: int = Field(ge=0)
     wpm: int = Field(ge=0)
-    quiz_dogru: int = Field(ge=0)
-    quiz_toplam: int = Field(ge=0)
+    quiz_dogru: Optional[int] = Field(default=None, ge=0)
+    quiz_toplam: Optional[int] = Field(default=None, ge=0)
     memnuniyet: Optional[int] = Field(default=None, ge=1, le=5)
     olcum_tamam: int = Field(default=0, ge=0, le=1)
 

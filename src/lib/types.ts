@@ -17,8 +17,6 @@ export type EngineMode = 'rule-fallback' | 'local-llm';
 
 export type ReadingState = 'idle' | 'reading' | 'finished';
 
-export type QuizQuestionKind = 'comprehension' | 'fill-in-blank';
-
 export interface ReaderSettings {
   theme: ThemeId;
   fontFamily: FontId;
@@ -32,10 +30,7 @@ export interface ReaderSettings {
   focusMode: boolean;
   qualityMode: boolean;
   selectedLevel: SimplifyLevel;
-  lockedLevel: SimplifyLevel | null;
-  speechRate: number;
   studentCode: string;
-  teacherPin: string;
   backendUrl: string;
   preferLocalBackend: boolean;
 }
@@ -101,22 +96,6 @@ export interface SummaryResult {
   engine: EngineMode;
 }
 
-export interface QuizQuestion {
-  q: string;
-  options: string[];
-  answer_index: number;
-  explanation: string;
-}
-
-export interface QuizData {
-  questions: QuizQuestion[];
-  mode: 'on-test' | 'son-test';
-  sourceTextId: string;
-  sourceMode: 'orijinal' | 'sade';
-  engine: EngineMode;
-  questionKind: QuizQuestionKind;
-}
-
 export interface ReadingSession {
   oturum_id: string;
   ogrenci_kodu: string;
@@ -128,8 +107,8 @@ export interface ReadingSession {
   sure_sn: number;
   kelime: number;
   wpm: number;
-  quiz_dogru: number;
-  quiz_toplam: number;
+  quiz_dogru: number | null;
+  quiz_toplam: number | null;
   memnuniyet: number | null;
   olcum_tamam: 0 | 1;
 }
@@ -140,7 +119,6 @@ export interface LocalModelInfo {
   modelName: string;
   sha256: string;
   backendUrl: string;
-  piperAvailable: boolean;
   ramProfile: string;
 }
 

@@ -345,14 +345,9 @@
             <div class="meta" id="textStats">0 kelime · 0 cümle</div>
             <h1 id="activeTitle" style="margin:4px 0 0;font-size:24px;"></h1>
           </div>
-          <div class="toolbar">
-            <button type="button" class="btn" id="speakBtn">Sesli Dinle</button>
-            <button type="button" class="btn" id="stopSpeakBtn">Durdur</button>
-          </div>
         </div>
 
         <div class="samples" id="samplesContainer"></div>
-        <div class="meta" id="ttsStatus" style="margin-top:10px;"></div>
 
         <div id="customInputPanel" class="card hidden" style="margin-top:14px;">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
@@ -764,13 +759,6 @@
           }
         }
 
-        function getLocalVoices() {
-          if (!('speechSynthesis' in window)) return [];
-          return window.speechSynthesis.getVoices().filter(function (v) {
-            return v.localService === true && v.lang.toLowerCase().startsWith('tr') && !/google|cloud|online/i.test(v.name);
-          });
-        }
-
         document.getElementById('themeSelect').addEventListener('change', function (e) {
           document.documentElement.setAttribute('data-theme', e.target.value);
         });
@@ -866,25 +854,6 @@
         });
         document.getElementById('glossClose').addEventListener('click', function () {
           document.getElementById('glossaryPop').classList.remove('open');
-        });
-        document.getElementById('speakBtn').addEventListener('click', function () {
-          var status = document.getElementById('ttsStatus');
-          var voices = getLocalVoices();
-          if (voices.length === 0) {
-            status.textContent = 'Bu cihazda yerel Türkçe sistem sesi bulunamadı (bulut sesi çağrılmaz). Yerleşik çevrimdışı eSpeak-NG sesi için ana ReadEase uygulamasını kullanın.';
-            return;
-          }
-          window.speechSynthesis.cancel();
-          var u = new SpeechSynthesisUtterance(state.content);
-          u.voice = voices[0];
-          u.lang = voices[0].lang || 'tr-TR';
-          status.textContent = 'Yerel ses ile okunuyor: ' + voices[0].name;
-          u.onend = function () { status.textContent = ''; };
-          window.speechSynthesis.speak(u);
-        });
-        document.getElementById('stopSpeakBtn').addEventListener('click', function () {
-          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-          document.getElementById('ttsStatus').textContent = '';
         });
 
         renderAll();

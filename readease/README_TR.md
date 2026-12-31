@@ -2,17 +2,17 @@
 
 ReadEase, disleksi tanılı öğrencilerin (10–18 yaş) karmaşık Türkçe metinleri daha rahat okuyabilmesi için geliştirilmiş, çalışma anında **sıfır ağ** ile çalışan yerel bir okuma asistanıdır.
 
-## İterasyon 2 Özellikleri
+## Özellikler
 - **F1 Metin Girişi**: Metin yapıştırma, `.txt` / `.pdf` yükleme (yerel `pdf.js`, taranmış PDF uyarısı) ve 3 özgün Türkçe örnek metin.
-- **F2 Disleksi Okuma Görünümü**: OpenDyslexic (varsayılan), Lexend, Atkinson Hyperlegible; Krem (varsayılan), Açık Mavi, Mint, Koyu temalar; Türkçe hece renklendirme; fare ve klavye oklarıyla okuma cetveli; paragraf bütünlüğü; odak modu.
+- **F2 Disleksi Okuma Görünümü**: Orijinal metinde Times New Roman (varsayılan, değiştirilebilir), dönüşüm yüzeylerinde kilitli **OpenDyslexic**; Krem, Açık Mavi, Mint, Koyu temalar; Türkçe hece renklendirme; okuma cetveli; odak modu.
 - **F3 Sadeleştirme (SSE Akışlı)**: Hafif / Orta / Güçlü 3 seviye, `POST /api/simplify/stream` SSE akışı, `POST /api/cancel` ile durdurma, kalite modunda geçerli JSON taslağını koruma, korunan terimler sözlüğü ve dürüst motor rozeti.
-- **F4 Özet ve Sesli Özet**: 3–5 kısa olgusal cümle ve yerel sesle okuma.
-- **F5 Gizlilik Öncelikli TTS**: Yalnızca `voice.localService === true` Türkçe sesler; yedek olarak Piper TTS (`tr_TR-dfki-medium`, önce Python `piper-tts` API sonra CLI) ve 1 cümle ileri önbellekleme.
-- **F6 Kelime Sözlüğü**: Klavye destekli (`Enter`/`Space`, `←/→`, `Esc`, araç çubuğunda `Sözlük` arama kutusu) bağlamsal kelime tanımı.
-- **F7 Anlama Quizi**: Karıştırılmış şıklar, **`Anlama sorusu`** / **`Boşluk doldurma (önizleme sorusu)`** rozeti, yerel skorlama ve açıklama.
-- **F8 Ölçüm Paneli**: Başlat/Bitir durum makinesi, TTS'ten ayrılmış aktif okuma süresi, `olcum_tamam` bayrağı, SQLite aynalama ve **13 kolonlu anonim CSV**.
-- **F9 Öğretmen / Ebeveyn Modu**: PIN korumalı (varsayılan `1234`, değiştirilebilir), seviye kilidi, metin paketi ekleme ve öğrenci kodu filtreli raporlar.
-- **F10 Gizlilik Paneli**: Canlı `Dış ağ isteği: 0` sayacı, model SHA-256 doğrulaması ve `localStorage` + önbellek + SQLite temizleyen onaylı `Tüm Verileri Sil`.
+- **F4 Özet**: 3–5 kısa olgusal cümle ile metin özeti.
+- **F5 Kelime Sözlüğü**: Klavye destekli bağlamsal kelime tanımı ve 61.037 maddelik çevrimdışı Türkçe sözlük (`public/dict/tr-dict.json`, CC BY-SA 4.0).
+- **F6 Kamerayla Tara (Yerel OCR)**: Tesseract.js WASM (`tur`, `OEM.LSTM_ONLY`) ile basılı Türkçe metin tarama; görüntüler cihazda işlenir ve kaydedilmez.
+- **F7 Ölçüm Paneli**: Başlat/Bitir durum makinesi, **Oturumu Kaydet** penceresi, isteğe bağlı kâğıt anlama testi girişi, `olcum_tamam` bayrağı, SQLite aynalama ve **13 kolonlu anonim CSV**.
+- **F8 Gizlilik Paneli**: Canlı `Dış ağ isteği: 0` sayacı, model SHA-256 doğrulaması ve `localStorage` + önbellek + SQLite temizleyen onaylı `Tüm Verileri Sil`.
+
+> Not: Sesli okuma (TTS), uygulama içi quiz ve öğretmen/ebeveyn modu bu sürümden çıkarılmıştır (ayrıntılar için `docs/SINIRLILIKLAR.md`).
 
 ## Yerel Kurulum (8 GB RAM / GPU Gerekmez)
 
@@ -22,11 +22,8 @@ python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r backend/requirements.txt
 
-# İsteğe bağlı yerel Türkçe TTS (Windows'ta PATH gerektirmez)
-pip install piper-tts
-
-# Tek seferlik model + SHA-256 doğrulama + isteğe bağlı Piper ses kurulumu
-python scripts/setup_model.py --profile default --with-piper
+# Tek seferlik GGUF model kurulumu + SHA-256 doğrulama
+python scripts/setup_model.py --profile default
 
 # Tek komutla başlat (kök dist/ yoksa ve Node varsa derler; 127.0.0.1:8765)
 ./scripts/start.sh   # Windows: scripts\start.bat

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BarChart3,
   BookOpen,
   Camera,
   CheckCircle2,
@@ -9,14 +10,15 @@ import {
   Layers,
   Play,
   Ruler,
+  Save,
   Search,
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useReadEaseStore } from '../store';
+import { calculateWpm, useReadEaseStore } from '../store';
 import { DYSLEXIA_FONT_CSS, getFontCss } from '../lib/themes';
 import { splitPunctuation, syllabifyWord } from '../lib/syllabify';
-import { splitIntoParagraphSentences } from '../lib/textUtils';
+import { countWords, splitIntoParagraphSentences } from '../lib/textUtils';
 import { extractTextFromPdf } from '../lib/pdfExtract';
 import { defineWord, LocalLlmError, simplifyText, summarizeText } from '../lib/api';
 import { loadTurkishDictionary } from '../lib/turkishDict';
@@ -24,6 +26,7 @@ import { SimplifiedItem, WordDefinition } from '../lib/types';
 import { SimplifyPanel } from './SimplifyPanel';
 import { WordGlossary } from './WordGlossary';
 import { CameraCapture } from './CameraCapture';
+import { SessionSaveDialog, SessionSavePayload } from './SessionSaveDialog';
 
 function renderSyllableWord(token: string, enabled: boolean): React.ReactNode {
   if (!enabled) return token;
@@ -76,11 +79,17 @@ export const ReaderView: React.FC = () => {
     completedReadingSeconds,
     startReading,
     finishReading,
+    recordSession,
+    lastSessionSyncNote,
+    setActiveView,
   } = useReadEaseStore();
 
   const [inputOpen, setInputOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const cameraBtnRef = useRef<HTMLButtonElement | null>(null);
+  const saveBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [savedSessionId, setSavedSessionId] = useState<string | null>(null);
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteBody, setPasteBody] = useState('');
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
@@ -119,11 +128,13 @@ export const ReaderView: React.FC = () => {
   const activeReaderFontId = isSimplifiedView ? 'OpenDyslexic' : settings.fontFamily;
   const readerFontCss = isSimplifiedView ? DYSLEXIA_FONT_CSS : 'var(--re-original-font)';
 
-  // Aktif metin değiştiğinde önceki akış öğelerini temizle ki font tekrar başlangıç fontuna dönsün.
+  // Aktif metin değiştiğinde önceki akış öğelerini ve kayıt durumunu temizle.
   useEffect(() => {
     setStreamItems([]);
     setSimplifyError(null);
     setCanFallbackToRule(false);
+    setSavedSessionId(null);
+    setSaveDialogOpen(false);
   }, [activeTextId]);
 
   // Çevrimdışı Türkçe sözlüğü arka planda önbelleğe al (ilk tıklama anlık açılır)
@@ -222,7 +233,7 @@ export const ReaderView: React.FC = () => {
     try {
       const result = await simplifyText({
         text: activeTextContent,
-        level: settings.lockedLevel ?? settings.selectedLevel,
+        level: settings.selectedLevel,
         qualityMode: settings.qualityMode,
         backendUrl: settings.backendUrl,
         useLocalBackend: targetLocal,
@@ -340,13 +351,35 @@ export const ReaderView: React.FC = () => {
       ? completedReadingSeconds
       : readingSeconds;
 
-  const renderReadingControls = () => (
+  const activeWordCount = countWords(activeTextContent);
+  const saveDurationSeconds = completedReadingSeconds ?? 0;
+  const saveWpm = calculateWpm(activeWordCount, saveDurationSeconds);
+  const saveDisabledReason =
+    completedReadingSeconds === null || completedReadingSeconds <= 0
+      ? 'Ölçüm süresi yok; önce okumayı tamamlayın.'
+      : !activeTextContent.trim()
+        ? 'Kaydedilecek metin yok.'
+        : null;
+  const canOpenSave = saveDisabledReason === null && savedSessionId === null;
+
+  const handleSaveSession = async (payload: SessionSavePayload) => {
+    const entry = await recordSession(payload);
+    setSavedSessionId(entry.oturum_id);
+    setSaveDialogOpen(false);
+  };
+
+  const handleRestartReading = () => {
+    setSavedSessionId(null);
+    startReading();
+  };
+
+  const renderReadingControls = (isPrimaryTop = false) => (
     <div className="flex flex-wrap items-center gap-3">
       {readingState === 'idle' && (
         <button
           type="button"
-          onClick={startReading}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+          onClick={handleRestartReading}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
           style={{
             backgroundColor: 'var(--re-accent)',
             color: 'var(--re-accent-text)',
@@ -362,7 +395,7 @@ export const ReaderView: React.FC = () => {
           <button
             type="button"
             onClick={finishReading}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-success)',
               color: '#FFFFFF',
@@ -385,8 +418,8 @@ export const ReaderView: React.FC = () => {
           </span>
           <button
             type="button"
-            onClick={startReading}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            onClick={handleRestartReading}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3.5 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
             style={{
               backgroundColor: 'var(--re-surface)',
               borderColor: 'var(--re-border)',
@@ -395,6 +428,50 @@ export const ReaderView: React.FC = () => {
           >
             <span>Yeniden Ölç</span>
           </button>
+          <button
+            ref={isPrimaryTop ? saveBtnRef : undefined}
+            type="button"
+            disabled={!canOpenSave}
+            onClick={() => setSaveDialogOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: 'var(--re-accent)',
+              color: 'var(--re-accent-text)',
+            }}
+          >
+            <Save className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Oturumu Kaydet</span>
+          </button>
+          {saveDisabledReason && (
+            <span className="text-xs font-medium" style={{ color: 'var(--re-warn)' }}>
+              {saveDisabledReason}
+            </span>
+          )}
+          {savedSessionId && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold" style={{ color: 'var(--re-success)' }}>
+                Kaydedildi ({savedSessionId})
+              </span>
+              {lastSessionSyncNote && (
+                <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
+                  {lastSessionSyncNote}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveView('metrics')}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--re-surface)',
+                  borderColor: 'var(--re-accent)',
+                  color: 'var(--re-accent)',
+                }}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Ölçüm Paneline Git</span>
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
@@ -412,7 +489,7 @@ export const ReaderView: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {renderReadingControls()}
+            {renderReadingControls(true)}
 
             <button
               type="button"
@@ -821,8 +898,7 @@ export const ReaderView: React.FC = () => {
 
       {/* Sadeleştirme ve Özet Bölümü */}
       <SimplifyPanel
-        selectedLevel={settings.lockedLevel ?? settings.selectedLevel}
-        lockedLevel={settings.lockedLevel}
+        selectedLevel={settings.selectedLevel}
         onLevelChange={(lvl) => updateSettings({ selectedLevel: lvl })}
         onSimplify={() => void runSimplify(false)}
         onFallbackSimplify={() => void runSimplify(true)}
@@ -870,6 +946,19 @@ export const ReaderView: React.FC = () => {
           setCustomText(title, text, true, gradeLabel, 'Belge', source);
           setInputOpen(false);
         }}
+      />
+
+      <SessionSaveDialog
+        open={saveDialogOpen}
+        title={activeTextTitle}
+        wordCount={activeWordCount}
+        durationSeconds={saveDurationSeconds}
+        wpm={saveWpm}
+        defaultMode={simplification ? 'sade' : 'orijinal'}
+        selectedLevel={settings.selectedLevel}
+        onSave={handleSaveSession}
+        onClose={() => setSaveDialogOpen(false)}
+        returnFocusRef={saveBtnRef}
       />
     </div>
   );

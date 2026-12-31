@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Download, Play, RotateCcw } from 'lucide-react';
+import { BookOpen, CheckCircle2, Download, Play, RotateCcw } from 'lucide-react';
 import { buildAnonymousCsv, calculateWpm, useReadEaseStore } from '../store';
 import { countWords } from '../lib/textUtils';
 
@@ -16,12 +16,12 @@ export const MetricsPanel: React.FC = () => {
     readingState,
     readingSeconds,
     completedReadingSeconds,
-    listeningSeconds,
     startReading,
     finishReading,
     resetActiveTimer,
     activeTextContent,
     localModelInfo,
+    setActiveView,
   } = useReadEaseStore();
 
   const effectiveSeconds =
@@ -37,24 +37,32 @@ export const MetricsPanel: React.FC = () => {
       ? Math.round(sessions.reduce((acc, s) => acc + s.wpm, 0) / sessions.length)
       : 0;
 
+  const comprehensionSessions = sessions.filter(
+    (s) => s.quiz_toplam !== null && s.quiz_toplam > 0 && s.quiz_dogru !== null
+  );
   const avgAccuracy =
-    sessions.length > 0
+    comprehensionSessions.length > 0
       ? Math.round(
-          (sessions.reduce((acc, s) => acc + (s.quiz_toplam > 0 ? s.quiz_dogru / s.quiz_toplam : 0), 0) /
-            sessions.length) *
+          (comprehensionSessions.reduce(
+            (acc, s) => acc + (s.quiz_dogru ?? 0) / (s.quiz_toplam ?? 1),
+            0
+          ) /
+            comprehensionSessions.length) *
             100
         )
-      : 0;
+      : null;
 
   const ratedSessions = sessions.filter((s) => s.memnuniyet !== null);
   const avgSatisfaction =
     ratedSessions.length > 0
-      ? (ratedSessions.reduce((acc, s) => acc + (s.memnuniyet ?? 0), 0) / ratedSessions.length).toFixed(1)
+      ? (
+          ratedSessions.reduce((acc, s) => acc + (s.memnuniyet ?? 0), 0) / ratedSessions.length
+        ).toFixed(1)
       : '—';
 
   const handleDownloadCsv = async () => {
     let csv = buildAnonymousCsv(sessions);
-    // B5: Yerel backend bağlıysa SQLite CSV endpoint'ini tercih et (aynı 13 kolonlu şema)
+    // Yerel backend bağlıysa SQLite CSV endpoint'ini tercih et (aynı 13 kolonlu şema)
     if (localModelInfo.connected) {
       try {
         const res = await fetch(`${settings.backendUrl.replace(/\/$/, '')}/api/sessions/csv`);
@@ -116,7 +124,7 @@ export const MetricsPanel: React.FC = () => {
           </p>
           <p className="mt-1 text-2xl font-bold re-tabular">{formatDuration(effectiveSeconds)}</p>
           <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            Dinleme süresi (ayrı): {formatDuration(listeningSeconds)}
+            Yalnızca Oku sekmesinde ve aktifken artar
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {readingState !== 'reading' ? (
@@ -190,13 +198,17 @@ export const MetricsPanel: React.FC = () => {
           }}
         >
           <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
-            Ortalama Quiz Doğruluğu
+            {comprehensionSessions.length > 0
+              ? `Anlama doğruluğu (kâğıt test, n=${comprehensionSessions.length})`
+              : 'Anlama doğruluğu (kâğıt test)'}
           </p>
           <p className="mt-1 text-2xl font-bold re-tabular">
-            {sessions.length > 0 ? `%${avgAccuracy}` : '—'}
+            {avgAccuracy !== null ? `%${avgAccuracy}` : '—'}
           </p>
           <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            Toplam {sessions.length} kayıtlı oturum
+            {comprehensionSessions.length > 0
+              ? `Toplam ${sessions.length} kayıtlı oturum`
+              : 'Henüz anlama testi girilmedi.'}
           </p>
         </div>
 
@@ -214,7 +226,9 @@ export const MetricsPanel: React.FC = () => {
             {avgSatisfaction === '—' ? '—' : `${avgSatisfaction} / 5`}
           </p>
           <p className="mt-1 text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            TTS dinlerken ve diğer sekmelerde duraklar
+            {ratedSessions.length > 0
+              ? `${ratedSessions.length} puanlı oturum`
+              : 'Diğer sekmelerde ve 30 sn boşta duraklar'}
           </p>
         </div>
       </section>
@@ -227,17 +241,36 @@ export const MetricsPanel: React.FC = () => {
           borderColor: 'var(--re-border)',
         }}
       >
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-bold">Oturum Geçmişi</h2>
-          <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
-            CSV (13 kolon): ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam
-          </span>
+        <div className="mb-3 space-y-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-lg font-bold">Oturum Geçmişi</h2>
+            <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
+              CSV (13 kolon): ogrenci_kodu, oturum_id, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam
+            </span>
+          </div>
+          <p className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
+            quiz_dogru/quiz_toplam alanları kâğıt üzerinde uygulanan anlama testine aittir; girilmediyse boş bırakılır.
+          </p>
         </div>
 
         {sessions.length === 0 ? (
-          <p className="py-8 text-base" style={{ color: 'var(--re-text-muted)' }}>
-            Henüz kayıtlı oturum yok. Okuma ölçümleri kaydedildiğinde burada görünür.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-8">
+            <p className="max-w-xl text-base leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
+              Henüz kayıtlı oturum yok. Okuma ekranında &apos;Okumayı Bitir&apos; ardından &apos;Oturumu Kaydet&apos; ile ilk ölçümü ekleyin.
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveView('read')}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-5 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor: 'var(--re-accent)',
+                color: 'var(--re-accent-text)',
+              }}
+            >
+              <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Oku Sekmesine Git</span>
+            </button>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] border-collapse text-left text-sm">
@@ -249,7 +282,7 @@ export const MetricsPanel: React.FC = () => {
                   <th className="py-2.5 pr-3 font-semibold">Mod</th>
                   <th className="py-2.5 pr-3 font-semibold">Süre</th>
                   <th className="py-2.5 pr-3 font-semibold">WPM</th>
-                  <th className="py-2.5 pr-3 font-semibold">Quiz</th>
+                  <th className="py-2.5 pr-3 font-semibold">Anlama (kâğıt)</th>
                   <th className="py-2.5 pr-3 font-semibold">Memnuniyet</th>
                   <th className="py-2.5 font-semibold">Ölçüm</th>
                 </tr>
@@ -264,7 +297,9 @@ export const MetricsPanel: React.FC = () => {
                     <td className="py-3 pr-3 re-tabular">{s.sure_sn} sn</td>
                     <td className="py-3 pr-3 re-tabular font-semibold">{s.wpm}</td>
                     <td className="py-3 pr-3 re-tabular">
-                      {s.quiz_dogru}/{s.quiz_toplam}
+                      {s.quiz_toplam === null || s.quiz_toplam === 0
+                        ? '—'
+                        : `${s.quiz_dogru ?? 0}/${s.quiz_toplam}`}
                     </td>
                     <td className="py-3 pr-3 re-tabular">{s.memnuniyet ? `${s.memnuniyet}/5` : '—'}</td>
                     <td className="py-3 re-tabular">{s.olcum_tamam === 1 ? 'Tam' : 'Yaklaşık'}</td>

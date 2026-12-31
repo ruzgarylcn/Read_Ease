@@ -8,43 +8,13 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from backend.metrics import CSV_COLUMNS, build_anonymous_csv  # noqa: E402
-from backend.schemas import QuizResponse, SessionRecord, extract_json_object  # noqa: E402
+from backend.schemas import SessionRecord, extract_json_object  # noqa: E402
 
 
 def test_extract_json_from_markdown_fence() -> None:
     raw = '```json\n{"summary_sentences": ["Kısa bir özet."]}\n```'
     data = extract_json_object(raw)
     assert data["summary_sentences"] == ["Kısa bir özet."]
-
-
-def test_quiz_schema_validation_success() -> None:
-    payload = {
-        "questions": [
-            {
-                "q": "Fotosentez için ne gerekir?",
-                "options": ["Işık", "Buz", "Tuz", "Taş"],
-                "answer_index": 0,
-                "explanation": "Metinde güneş ışığı gerektiği belirtiliyor.",
-            }
-        ]
-    }
-    parsed = QuizResponse.model_validate(payload)
-    assert len(parsed.questions) == 1
-
-
-def test_quiz_schema_rejects_bad_answer_index() -> None:
-    payload = {
-        "questions": [
-            {
-                "q": "Soru?",
-                "options": ["A", "B", "C", "D"],
-                "answer_index": 5,
-                "explanation": "Açıklama",
-            }
-        ]
-    }
-    with pytest.raises(Exception):
-        QuizResponse.model_validate(payload)
 
 
 def test_session_record_olcum_tamam_and_legacy_compat() -> None:
@@ -92,3 +62,35 @@ def test_csv_defaults_missing_olcum_tamam_to_zero() -> None:
     assert lines[0].split(",") == CSV_COLUMNS
     assert len(CSV_COLUMNS) == 13
     assert lines[1].endswith(",0")
+
+
+def test_session_record_nullable_comprehension_and_csv() -> None:
+    record = SessionRecord.model_validate(
+        {
+            "oturum_id": "s-null",
+            "ogrenci_kodu": "OGR-03",
+            "tarih": "2026-01-03",
+            "metin_id": "edebiyat-mektup",
+            "mod": "sade",
+            "seviye": 3,
+            "sure_sn": 80,
+            "kelime": 160,
+            "wpm": 120,
+            "quiz_dogru": None,
+            "quiz_toplam": None,
+            "memnuniyet": None,
+            "olcum_tamam": 1,
+        }
+    )
+    assert record.quiz_dogru is None
+    assert record.quiz_toplam is None
+    csv_text = build_anonymous_csv([record.model_dump()])
+    lines = csv_text.strip().splitlines()
+    assert lines[0].split(",") == CSV_COLUMNS
+    cols = lines[1].split(",")
+    assert len(cols) == 13
+    assert cols[9] == ""
+    assert cols[10] == ""
+    assert cols[11] == ""
+    assert cols[12] == "1"
+

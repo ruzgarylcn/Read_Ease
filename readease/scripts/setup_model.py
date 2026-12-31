@@ -1,11 +1,10 @@
 """
-ReadEase tek seferlik model ve Piper TTS kurulum betiği.
+ReadEase tek seferlik model kurulum betiği.
 - RAM miktarını algılar ve uygun profil önerir.
 - Hugging Face API'den beklenen SHA-256 (lfs.oid) bilgisini zorunlu olarak çeker ve doğrular.
 - SHA-256 uyuşmazlığında dosyayı SİLER ve çıkış kodu 2 ile sonlanır.
 - Model zaten models/ klasöründeyse yanındaki .sha256 dosyasıyla internetsiz doğrular (USB dağıtımı).
 - --trust-local ile doğrulamasız yerel kullanıma yalnızca açık kullanıcı onayıyla izin verir.
-- --with-piper ile tr_TR-dfki-medium (.onnx + .onnx.json) yerel Türkçe sesini indirir.
 """
 
 from __future__ import annotations
@@ -53,20 +52,6 @@ PROFILES = {
     },
 }
 
-PIPER_FILES = [
-    {
-        "repo": "rhasspy/piper-voices",
-        "remote_path": "tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx",
-        "filename": "tr_TR-dfki-medium.onnx",
-        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx",
-    },
-    {
-        "repo": "rhasspy/piper-voices",
-        "remote_path": "tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx.json",
-        "filename": "tr_TR-dfki-medium.onnx.json",
-        "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/tr/tr_TR/dfki/medium/tr_TR-dfki-medium.onnx.json",
-    },
-]
 
 
 def compute_sha256(path: Path) -> str:
@@ -164,38 +149,8 @@ def verify_or_delete(dest: Path, sha_file: Path, expected: Optional[str], trust_
     return 0
 
 
-def install_piper(trust_local: bool) -> int:
-    print("\n--- Piper Türkçe TTS Kurulumu (tr_TR-dfki-medium) ---")
-    for item in PIPER_FILES:
-        dest = MODELS_DIR / item["filename"]
-        sha_file = MODELS_DIR / f"{item['filename']}.sha256"
-        expected = read_sidecar_sha256(sha_file)
-
-        if not dest.exists():
-            expected = fetch_hf_expected_sha256(item["repo"], item["remote_path"])
-            try:
-                download_file(item["url"], dest)
-            except Exception as exc:
-                print(f"HATA: Piper dosyası indirilemedi ({item['filename']}): {exc}")
-                return 1
-        elif not expected and not trust_local:
-            expected = fetch_hf_expected_sha256(item["repo"], item["remote_path"])
-
-        # .onnx.json küçük metin dosyasıdır ve HF API'de lfs.oid olmayabilir.
-        if item["filename"].endswith(".json") and not expected:
-            actual = compute_sha256(dest).lower()
-            sha_file.write_text(f"{actual}  {dest.name}\n", encoding="utf-8")
-            print(f"JSON yapılandırma dosyası kaydedildi: {dest.name} ({actual[:16]}...)")
-            continue
-
-        code = verify_or_delete(dest, sha_file, expected, trust_local)
-        if code != 0:
-            return code
-    return 0
-
-
 def main() -> int:
-    parser = argparse.ArgumentParser(description="ReadEase yerel model ve Piper TTS kurulum aracı")
+    parser = argparse.ArgumentParser(description="ReadEase yerel GGUF model kurulum aracı")
     parser.add_argument(
         "--profile",
         choices=list(PROFILES.keys()),
@@ -207,11 +162,6 @@ def main() -> int:
         "--trust-local",
         action="store_true",
         help="İnternetsiz ortamda yan .sha256 dosyası yoksa yerel dosyayı kullanıcı onayıyla kabul et",
-    )
-    parser.add_argument(
-        "--with-piper",
-        action="store_true",
-        help="Piper Türkçe ses modelini (tr_TR-dfki-medium.onnx ve .onnx.json) indir ve doğrula",
     )
     args = parser.parse_args()
 
@@ -248,11 +198,6 @@ def main() -> int:
     code = verify_or_delete(dest, sha_file, expected, trust_local=args.trust_local and not downloaded)
     if code != 0:
         return code
-
-    if args.with_piper:
-        piper_code = install_piper(trust_local=args.trust_local)
-        if piper_code != 0:
-            return piper_code
 
     return 0
 

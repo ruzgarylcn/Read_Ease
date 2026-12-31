@@ -30,8 +30,8 @@ def init_db(db_path: Path = DB_PATH) -> None:
                 sure_sn INTEGER NOT NULL,
                 kelime INTEGER NOT NULL,
                 wpm INTEGER NOT NULL,
-                quiz_dogru INTEGER NOT NULL,
-                quiz_toplam INTEGER NOT NULL,
+                quiz_dogru INTEGER,
+                quiz_toplam INTEGER,
                 memnuniyet INTEGER,
                 olcum_tamam INTEGER NOT NULL DEFAULT 0
             );
@@ -54,11 +54,44 @@ def init_db(db_path: Path = DB_PATH) -> None:
             """
         )
         # Eski veritabanları için güvenli kolon göçü
-        existing_cols = {
-            row["name"] for row in conn.execute("PRAGMA table_info(sessions)").fetchall()
-        }
+        table_info = conn.execute("PRAGMA table_info(sessions)").fetchall()
+        existing_cols = {row["name"] for row in table_info}
         if "olcum_tamam" not in existing_cols:
             conn.execute("ALTER TABLE sessions ADD COLUMN olcum_tamam INTEGER NOT NULL DEFAULT 0")
+            table_info = conn.execute("PRAGMA table_info(sessions)").fetchall()
+
+        # Eski kurulumlarda quiz_dogru/quiz_toplam NOT NULL ise verileri koruyarak tabloyu yeniden kur
+        needs_nullable_migration = any(
+            row["name"] in ("quiz_dogru", "quiz_toplam") and row["notnull"] == 1
+            for row in table_info
+        )
+        if needs_nullable_migration:
+            conn.executescript(
+                """
+                CREATE TABLE sessions_new (
+                    oturum_id TEXT PRIMARY KEY,
+                    ogrenci_kodu TEXT NOT NULL,
+                    tarih TEXT NOT NULL,
+                    metin_id TEXT NOT NULL,
+                    mod TEXT NOT NULL,
+                    seviye INTEGER NOT NULL,
+                    sure_sn INTEGER NOT NULL,
+                    kelime INTEGER NOT NULL,
+                    wpm INTEGER NOT NULL,
+                    quiz_dogru INTEGER,
+                    quiz_toplam INTEGER,
+                    memnuniyet INTEGER,
+                    olcum_tamam INTEGER NOT NULL DEFAULT 0
+                );
+                INSERT INTO sessions_new
+                    (oturum_id, ogrenci_kodu, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam)
+                SELECT
+                    oturum_id, ogrenci_kodu, tarih, metin_id, mod, seviye, sure_sn, kelime, wpm, quiz_dogru, quiz_toplam, memnuniyet, olcum_tamam
+                FROM sessions;
+                DROP TABLE sessions;
+                ALTER TABLE sessions_new RENAME TO sessions;
+                """
+            )
         conn.commit()
 
 

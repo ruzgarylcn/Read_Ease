@@ -98,7 +98,6 @@ def test_engine_missing_returns_503_turkish(monkeypatch) -> None:
         ("/api/simplify/stream", {"text": "Deneme cümlesi.", "level": 2}),
         ("/api/summarize", {"text": "Deneme cümlesi."}),
         ("/api/define", {"word": "ışık", "sentence": "Güneş ışık verir."}),
-        ("/api/quiz", {"text": "Deneme cümlesi."}),
     ]:
         res = client.post(path, json=payload)
         assert res.status_code == 503, f"{path} beklenen 503 yerine {res.status_code} döndü"
@@ -174,3 +173,39 @@ def test_csv_export_has_13_columns_including_olcum_tamam() -> None:
 
     # Test sonrası temizle
     client.delete("/api/data")
+
+
+def test_nullable_comprehension_csv_empty_cells() -> None:
+    session_payload = {
+        "oturum_id": "test-oturum-null",
+        "ogrenci_kodu": "OGR-NULL",
+        "tarih": "2026-01-02T10:00:00Z",
+        "metin_id": "fen-fotosentez",
+        "mod": "orijinal",
+        "seviye": 1,
+        "sure_sn": 60,
+        "kelime": 120,
+        "wpm": 120,
+        "quiz_dogru": None,
+        "quiz_toplam": None,
+        "memnuniyet": None,
+        "olcum_tamam": 1,
+    }
+    post_res = client.post("/api/sessions", json=session_payload)
+    assert post_res.status_code == 200
+
+    res = client.get("/api/sessions/csv")
+    assert res.status_code == 200
+    lines = res.text.strip().splitlines()
+    assert len(lines) >= 2
+    assert lines[0].split(",")[9:12] == ["quiz_dogru", "quiz_toplam", "memnuniyet"]
+    data_line = next(line for line in lines[1:] if line.startswith("OGR-NULL,"))
+    cols = data_line.split(",")
+    assert len(cols) == 13
+    assert cols[9] == ""
+    assert cols[10] == ""
+    assert cols[11] == ""
+    assert cols[12] == "1"
+
+    client.delete("/api/data")
+

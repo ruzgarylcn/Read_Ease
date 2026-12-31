@@ -47,7 +47,7 @@ export default defineConfig(() => {
         },
         workbox: {
           // Harici CDN/font önbellekleme kasıtlı olarak yok; tüm varlıklar yereldir.
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs,wasm,gz,json}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs,wasm,gz,data,json}'],
           maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         },
         devOptions: {

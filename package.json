@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx readease/tests/syllabify.test.ts && tsx readease/tests/quiz.test.ts && tsx readease/tests/ruleEngine.test.ts && tsx readease/tests/ocr-preprocess.test.ts",
+    "test": "tsx readease/tests/syllabify.test.ts && tsx readease/tests/ruleEngine.test.ts && tsx readease/tests/ocr-preprocess.test.ts && tsx readease/tests/session-csv.test.ts",
     "test:py": "pytest readease/tests -q"
   },
   "dependencies": {

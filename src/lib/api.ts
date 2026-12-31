@@ -1,7 +1,6 @@
 import {
   GlossaryItem,
   LocalModelInfo,
-  QuizData,
   SimplifiedItem,
   SimplifyLevel,
   SimplificationResult,
@@ -10,12 +9,10 @@ import {
 } from './types';
 import {
   defineWordWithRuleEngine,
-  generateQuizWithRuleEngine,
   getCuratedGlossaryEntry,
   getCuratedSynonyms,
   simplifyWithRuleEngine,
   summarizeWithRuleEngine,
-  validateQuizJson,
 } from './ruleEngine';
 import { extractRichTextVocabulary, lookupTurkishWord } from './turkishDict';
 
@@ -25,7 +22,6 @@ const DEFAULT_MODEL_INFO: LocalModelInfo = {
   modelName: 'Bağlı yerel model yok (önizleme kural katmanı aktif)',
   sha256: 'Yerel GGUF modeli bağlandığında doğrulanır',
   backendUrl: 'http://127.0.0.1:8765',
-  piperAvailable: false,
   ramProfile: 'Standart (8 GB RAM önerisi: Qwen2.5-3B-Instruct Q4_K_M)',
 };
 
@@ -123,7 +119,6 @@ export async function probeLocalBackend(backendUrl: string): Promise<LocalModelI
       engine_name?: string;
       model_name?: string;
       sha256?: string;
-      piper_available?: boolean;
       ram_profile?: string;
       llm_ready?: boolean;
     };
@@ -135,7 +130,6 @@ export async function probeLocalBackend(backendUrl: string): Promise<LocalModelI
       modelName,
       sha256: data.sha256 ?? 'Hesaplanmadı',
       backendUrl: cleanUrl,
-      piperAvailable: Boolean(data.piper_available),
       ramProfile: data.ram_profile ?? DEFAULT_MODEL_INFO.ramProfile,
     };
   } catch {
@@ -354,52 +348,3 @@ export async function defineWord(params: {
   return defineWordWithRuleEngine(params.word, params.sentence);
 }
 
-export async function generateQuiz(params: {
-  text: string;
-  textId: string;
-  mode: 'on-test' | 'son-test';
-  sourceMode: 'orijinal' | 'sade';
-  backendUrl: string;
-  useLocalBackend: boolean;
-}): Promise<QuizData> {
-  if (params.useLocalBackend) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const res = await fetch(`${params.backendUrl.replace(/\/$/, '')}/api/quiz`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: params.text,
-            retry: attempt === 1,
-          }),
-        });
-        if (res.ok) {
-          const raw = await res.json();
-          const validated = validateQuizJson(raw);
-          if (validated) {
-            return {
-              questions: validated,
-              mode: params.mode,
-              sourceTextId: params.textId,
-              sourceMode: params.sourceMode,
-              engine: 'local-llm',
-              questionKind: 'comprehension',
-            };
-          }
-        }
-      } catch {
-        break;
-      }
-    }
-  }
-
-  const ruleQuiz = generateQuizWithRuleEngine(params.text, params.textId);
-  return {
-    questions: ruleQuiz.questions,
-    mode: params.mode,
-    sourceTextId: params.textId,
-    sourceMode: params.sourceMode,
-    engine: 'rule-fallback',
-    questionKind: ruleQuiz.questionKind,
-  };
-}

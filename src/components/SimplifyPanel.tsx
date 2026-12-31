@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   BookMarked,
-  Lock,
   Sparkles,
   Square,
 } from 'lucide-react';
@@ -15,7 +14,6 @@ import { splitPunctuation, syllabifyWord } from '../lib/syllabify';
 
 interface SimplifyPanelProps {
   selectedLevel: SimplifyLevel;
-  lockedLevel: SimplifyLevel | null;
   onLevelChange: (level: SimplifyLevel) => void;
   onSimplify: () => void;
   onFallbackSimplify: () => void;
@@ -73,7 +71,6 @@ function renderWord(token: string, enabled: boolean): React.ReactNode {
 
 export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
   selectedLevel,
-  lockedLevel,
   onLevelChange,
   onSimplify,
   onFallbackSimplify,
@@ -116,7 +113,6 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
           <div>
             <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
               Aktif motor: {activeEngineLabel}
-              {lockedLevel !== null ? ` · Öğretmen kilidi: Seviye ${lockedLevel}` : ''}
             </p>
             <h2 className="mt-1 text-xl font-bold">Metni Sadeleştir ve Özetle</h2>
           </div>
@@ -173,14 +169,12 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
         <div className="mt-4 grid gap-2.5 sm:grid-cols-3" role="group" aria-label="Sadeleştirme seviyesi">
           {LEVELS.map((lv) => {
             const active = selectedLevel === lv.level;
-            const disabled = lockedLevel !== null && lockedLevel !== lv.level;
             return (
               <button
                 key={lv.level}
                 type="button"
-                disabled={disabled}
                 onClick={() => onLevelChange(lv.level)}
-                className="flex min-h-[64px] flex-col items-start rounded-lg border px-4 py-3 text-left cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                className="flex min-h-[64px] flex-col items-start rounded-lg border px-4 py-3 text-left cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--re-bg)' : 'transparent',
                   borderColor: active ? 'var(--re-accent)' : 'var(--re-border)',
@@ -190,7 +184,6 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
                 aria-pressed={active}
               >
                 <span className="inline-flex items-center gap-1.5 text-base font-bold">
-                  {disabled && <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                   <span>
                     Seviye {lv.level}: {lv.label}
                   </span>

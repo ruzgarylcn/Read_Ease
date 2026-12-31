@@ -3,7 +3,6 @@ import {
   enforceEntityPreservation,
   escapeRegex,
   extractGlossaryFromText,
-  generateQuizWithRuleEngine,
   simplifyWithRuleEngine,
   termExistsInText,
 } from '../../src/lib/ruleEngine.ts';
@@ -129,43 +128,6 @@ async function runTests() {
     'Cümle başındaki yüklem yanlış çevrilmemeli'
   );
 
-  // === A5: Dinamik quiz desen ve çeldirici kalitesi (20 üretim) ===
-  const customText =
-    'Bahçedeki elma ağaçları ilkbaharda pembe çiçekler açar. Arılar çiçeklerin etrafında dolaşarak polenleri taşır. Yaz aylarında dallarda olgunlaşan kırmızı elmalar toplanır. Çocuklar taze meyveleri yıkayıp afiyetle yerler. Sonbaharda yapraklar sararıp toprağa yumuşakça dökülür.';
-
-  const firstAnswerIndices = new Set<number>();
-  for (let run = 0; run < 20; run++) {
-    const qz = generateQuizWithRuleEngine(customText, 'custom-test');
-    assert.equal(qz.questionKind, 'fill-in-blank');
-    assert.equal(qz.questions.length, 5);
-    firstAnswerIndices.add(qz.questions[0].answer_index);
-
-    for (const q of qz.questions) {
-      assert.equal(q.options.length, 4);
-      const uniqueOpts = new Set(q.options.map((o) => o.toLocaleLowerCase('tr-TR')));
-      assert.equal(uniqueOpts.size, 4, '4 şık benzersiz olmalı');
-
-      const blankMatch = q.q.match(/"(.+)"$/);
-      if (blankMatch) {
-        const blankedSentenceLower = blankMatch[1].toLocaleLowerCase('tr-TR');
-        const sentenceWords = new Set(
-          blankedSentenceLower
-            .split(/\s+/)
-            .map((w) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
-            .filter(Boolean)
-        );
-        q.options.forEach((opt, idx) => {
-          if (idx === q.answer_index) return;
-          assert.ok(
-            !sentenceWords.has(opt.toLocaleLowerCase('tr-TR')),
-            `Çeldirici "${opt}" boşluklu cümlede geçmemeli`
-          );
-        });
-      }
-    }
-  }
-  assert.ok(firstAnswerIndices.size >= 2, 'Doğru şık indeksi sabit kalmamalı');
-
   // === B1: SSE parse testi (yarım chunk tamponlama) ===
   const encoder = new TextEncoder();
   const sseChunks = [
@@ -219,7 +181,7 @@ async function runTests() {
   assert.ok(hsWarnings.some((w) => w.includes('kural tabanlı önizleme')), 'Temel uyarı dönmeli');
   assert.ok(hsWarnings.some((w) => w.includes('tam sadeleştirilemedi')), 'hardSplit uyarısı dönmeli');
 
-  console.log('Başarılı: ruleEngine (A1/A2/A3/A5/D1/T2/T3) ve SSE parse testlerinin tamamı geçti.');
+  console.log('Başarılı: ruleEngine (A1/A2/A3/D1/T2/T3) ve SSE parse testlerinin tamamı geçti.');
 }
 
 runTests().catch((err) => {

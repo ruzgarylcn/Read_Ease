@@ -26,9 +26,7 @@ export default function App() {
     setLocalModelInfo,
     updateSettings,
     readingState,
-    ttsPlaying,
     tickReadingSecond,
-    tickListeningSecond,
   } = useReadEaseStore();
 
   const lastActivityRef = useRef<number>(Date.now());
@@ -76,18 +74,12 @@ export default function App() {
     events.forEach((evt) => window.addEventListener(evt, markActive, { passive: true }));
 
     const interval = window.setInterval(() => {
-      if (ttsPlaying && !document.hidden) {
-        tickListeningSecond();
-        return;
-      }
-
       const isActive = Date.now() - lastActivityRef.current < 30000;
       if (
         readingState === 'reading' &&
         activeView === 'read' &&
         !document.hidden &&
         !settingsOpen &&
-        !ttsPlaying &&
         isActive
       ) {
         tickReadingSecond();
@@ -98,7 +90,7 @@ export default function App() {
       events.forEach((evt) => window.removeEventListener(evt, markActive));
       window.clearInterval(interval);
     };
-  }, [readingState, activeView, settingsOpen, ttsPlaying, tickReadingSecond, tickListeningSecond]);
+  }, [readingState, activeView, settingsOpen, tickReadingSecond]);
 
   return (
     <div

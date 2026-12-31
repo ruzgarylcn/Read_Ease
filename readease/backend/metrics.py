@@ -78,6 +78,9 @@ def build_anonymous_csv(sessions: list[dict[str, Any]]) -> str:
     writer.writeheader()
     for row in sessions:
         safe_row = dict(row)
+        for col in ("quiz_dogru", "quiz_toplam", "memnuniyet"):
+            if safe_row.get(col) is None:
+                safe_row[col] = ""
         safe_row["olcum_tamam"] = 1 if row.get("olcum_tamam") == 1 else 0
         writer.writerow(safe_row)
     return output.getvalue()

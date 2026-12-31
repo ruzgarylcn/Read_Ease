@@ -12,7 +12,7 @@ from typing import Iterator, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import PlainTextResponse, Response, StreamingResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import init_db, list_sessions, save_session, wipe_all_data
@@ -27,21 +27,17 @@ from .prompts import (
     SIMPLIFY_USER_TEMPLATE,
     SUMMARY_SYSTEM_PROMPT,
 )
-from .quiz import generate_quiz_with_engine
 from .schemas import (
     DefineRequest,
     DefineResponse,
-    QuizRequest,
     SessionRecord,
     SimplifyItem,
     SimplifyRequest,
     SimplifyResponse,
     SummarizeRequest,
     SummarizeResponse,
-    TtsRequest,
     extract_json_object,
 )
-from .tts import is_piper_available, synthesize_wav
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = BASE_DIR / "models"
@@ -172,7 +168,6 @@ def health() -> dict:
         ),
         "model_name": engine.model_name if engine else "Yüklü GGUF modeli bulunamadı",
         "sha256": engine.sha256 if (engine and engine.sha256) else "Model yüklendiğinde hesaplanır",
-        "piper_available": is_piper_available(),
         "ram_profile": detect_ram_profile(),
     }
 
@@ -300,25 +295,6 @@ def define_word(req: DefineRequest) -> DefineResponse:
         meaning=str(data.get("meaning", "")),
         example=str(data.get("example", "")),
     )
-
-
-@app.post("/api/quiz")
-def quiz(req: QuizRequest):
-    if engine is None:
-        raise HTTPException(status_code=503, detail="Yerel GGUF modeli bulunamadı.")
-    try:
-        return generate_quiz_with_engine(engine, req.text)
-    except ValueError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-
-
-@app.post("/api/tts")
-def tts_wav(req: TtsRequest) -> Response:
-    try:
-        audio_bytes = synthesize_wav(req.text, rate=req.rate)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    return Response(content=audio_bytes, media_type="audio/wav")
 
 
 @app.post("/api/sessions")
