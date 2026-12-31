@@ -11,10 +11,13 @@ import {
 import {
   defineWordWithRuleEngine,
   generateQuizWithRuleEngine,
+  getCuratedGlossaryEntry,
+  getCuratedSynonyms,
   simplifyWithRuleEngine,
   summarizeWithRuleEngine,
   validateQuizJson,
 } from './ruleEngine';
+import { extractRichTextVocabulary, lookupTurkishWord } from './turkishDict';
 
 const DEFAULT_MODEL_INFO: LocalModelInfo = {
   connected: false,
@@ -246,7 +249,13 @@ export async function simplifyText(params: {
     }
   }
 
-  return simplifyWithRuleEngine(text, level, qualityMode, onProgress, signal);
+  const ruleResult = await simplifyWithRuleEngine(text, level, qualityMode, onProgress, signal);
+  const enriched = await extractRichTextVocabulary(text, ruleResult.glossary, getCuratedSynonyms);
+  return {
+    ...ruleResult,
+    glossary: enriched.glossary,
+    synonyms: enriched.synonyms,
+  };
 }
 
 export async function summarizeText(params: {
@@ -306,6 +315,42 @@ export async function defineWord(params: {
       // Kural motoruna düş
     }
   }
+  const cleanWord = params.word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const shortSentence = params.sentence.trim().slice(0, 160);
+
+  // 1) Yerel çevrimdışı Türkçe sözlükte (61.000+ madde + ek soyma/kök bulma) ara
+  const dictHit = await lookupTurkishWord(params.word, getCuratedSynonyms);
+
+  // 2) Örnek/eğitim kavramları için öğrenci dostu tanım önceliklidir (eş anlamlılar sözlükle zenginleştirilir)
+  const curated = getCuratedGlossaryEntry(params.word);
+  if (curated) {
+    const mergedSyns = [...new Set([...getCuratedSynonyms(curated.key), ...(dictHit?.synonyms ?? [])])].slice(0, 5);
+    return {
+      word: cleanWord || params.word,
+      sentence: params.sentence,
+      meaning: curated.meaning,
+      example: curated.example,
+      synonyms: mergedSyns.length > 0 ? mergedSyns : undefined,
+      sourceLabel: 'Temel Kavram Sözlüğü',
+      engine: 'rule-fallback',
+    };
+  }
+
+  // 3) Kapsamlı çevrimdışı Türkçe sözlük sonucu
+  if (dictHit) {
+    const isStemMatch = dictHit.matchedBy === 'stem' && dictHit.root && dictHit.root !== cleanWord.toLocaleLowerCase('tr-TR');
+    return {
+      word: cleanWord || params.word,
+      sentence: params.sentence,
+      meaning: dictHit.meaning,
+      example: shortSentence ? `Metindeki kullanım: ${shortSentence}` : '',
+      root: isStemMatch ? dictHit.root : undefined,
+      synonyms: dictHit.synonyms.length > 0 ? dictHit.synonyms : undefined,
+      sourceLabel: 'Çevrimdışı Türkçe Sözlük',
+      engine: 'rule-fallback',
+    };
+  }
+
   return defineWordWithRuleEngine(params.word, params.sentence);
 }
 

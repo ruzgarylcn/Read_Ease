@@ -9,20 +9,20 @@
   --re-border: #D9CCA8;
   --re-text: #2B2B2B;
   --re-text-muted: #57524A;
-  --re-accent: #1D4ED8;
-  --re-accent-hover: #1E40AF;
+  --re-accent: #3F5D4A;
+  --re-accent-hover: #2F4738;
   --re-accent-text: #FFFFFF;
   --re-highlight: #FEF08A;
   --re-highlight-text: #1F2937;
-  --re-syllable-a: #B45309;
-  --re-syllable-b: #1D4ED8;
-  --re-ruler-bg: rgba(29, 78, 216, 0.12);
-  --re-ruler-border: rgba(29, 78, 216, 0.45);
+  --re-syllable-a: #9A4D18;
+  --re-syllable-b: #3F5D4A;
+  --re-ruler-bg: rgba(63, 93, 74, 0.11);
+  --re-ruler-border: rgba(63, 93, 74, 0.42);
   --re-danger: #B91C1C;
   --re-success: #166534;
   --re-warn: #92400E;
   --re-warn-bg: #FEF3C7;
-  --re-focus: #1D4ED8;
+  --re-focus: #3F5D4A;
 }
 
 /* Açık Mavi Tema */
@@ -33,20 +33,20 @@
   --re-border: #B6CCE2;
   --re-text: #1A2733;
   --re-text-muted: #45586B;
-  --re-accent: #1E40AF;
-  --re-accent-hover: #1E3A8A;
+  --re-accent: #365363;
+  --re-accent-hover: #283F4D;
   --re-accent-text: #FFFFFF;
   --re-highlight: #FDE68A;
   --re-highlight-text: #1A2733;
-  --re-syllable-a: #9A3412;
-  --re-syllable-b: #1E40AF;
-  --re-ruler-bg: rgba(30, 64, 175, 0.12);
-  --re-ruler-border: rgba(30, 64, 175, 0.45);
+  --re-syllable-a: #8C4A22;
+  --re-syllable-b: #365363;
+  --re-ruler-bg: rgba(54, 83, 99, 0.11);
+  --re-ruler-border: rgba(54, 83, 99, 0.42);
   --re-danger: #991B1B;
   --re-success: #166534;
   --re-warn: #92400E;
   --re-warn-bg: #FEF3C7;
-  --re-focus: #1E40AF;
+  --re-focus: #365363;
 }
 
 /* Mint Tema */
@@ -81,20 +81,20 @@
   --re-border: #434354;
   --re-text: #E8E6E0;
   --re-text-muted: #B8B5AE;
-  --re-accent: #60A5FA;
-  --re-accent-hover: #93C5FD;
-  --re-accent-text: #111827;
+  --re-accent: #8BB59E;
+  --re-accent-hover: #A6C9B5;
+  --re-accent-text: #141D17;
   --re-highlight: #854D0E;
   --re-highlight-text: #FEF9C3;
-  --re-syllable-a: #FBBF24;
-  --re-syllable-b: #93C5FD;
-  --re-ruler-bg: rgba(147, 197, 253, 0.14);
-  --re-ruler-border: rgba(147, 197, 253, 0.5);
+  --re-syllable-a: #E8B96A;
+  --re-syllable-b: #8BB59E;
+  --re-ruler-bg: rgba(139, 181, 158, 0.14);
+  --re-ruler-border: rgba(139, 181, 158, 0.48);
   --re-danger: #FCA5A5;
   --re-success: #86EFAC;
   --re-warn: #FCD34D;
   --re-warn-bg: #3B3218;
-  --re-focus: #93C5FD;
+  --re-focus: #8BB59E;
 }
 
 html,

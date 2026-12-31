@@ -11,7 +11,7 @@ export type FontId =
 
 export type SimplifyLevel = 1 | 2 | 3;
 
-export type AppView = 'read' | 'quiz' | 'metrics' | 'teacher' | 'privacy';
+export type AppView = 'read' | 'metrics' | 'privacy';
 
 export type EngineMode = 'rule-fallback' | 'local-llm';
 
@@ -66,9 +66,17 @@ export interface GlossaryItem {
   meaning: string;
 }
 
+export interface SynonymItem {
+  word: string;
+  root: string;
+  synonyms: string[];
+  meaning?: string;
+}
+
 export interface SimplificationResult {
   items: SimplifiedItem[];
   glossary: GlossaryItem[];
+  synonyms?: SynonymItem[];
   level: SimplifyLevel;
   engine: EngineMode;
   engineLabel: string;
@@ -82,6 +90,9 @@ export interface WordDefinition {
   sentence: string;
   meaning: string;
   example: string;
+  root?: string;
+  synonyms?: string[];
+  sourceLabel?: string;
   engine: EngineMode;
 }
 

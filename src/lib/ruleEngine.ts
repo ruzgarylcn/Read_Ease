@@ -405,11 +405,107 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['çabalamak', 'uğraşmak'],
   ['dikkate almak', 'önemsemek'],
   ['göz önünde bulundurmak', 'hesaba katmak'],
+  // Sık kullanılan çekimli biçimler (ses uyumuna tam uygun, anlamı koruyan güvenli çiftler)
+  ['mühimdir', 'önemlidir'],
+  ['zaruridir', 'gereklidir'],
+  ['faydalıdır', 'yararlıdır'],
+  ['kıymetlidir', 'değerlidir'],
+  ['kâfidir', 'yeterlidir'],
+  ['kafidir', 'yeterlidir'],
+  ['meşhurdur', 'ünlüdür'],
+  ['muazzamdır', 'çok büyüktür'],
+  ['vazifesini', 'görevini'],
+  ['vazifesi', 'görevi'],
+  ['vazifeler', 'görevler'],
+  ['imkânları', 'fırsatları'],
+  ['imkanları', 'fırsatları'],
+  ['imkânlar', 'fırsatlar'],
+  ['imkanlar', 'fırsatlar'],
+  ['imkânı', 'fırsatı'],
+  ['imkanı', 'fırsatı'],
+  ['faydaları', 'yararları'],
+  ['faydası', 'yararı'],
+  ['sebepleri', 'nedenleri'],
+  ['sebepler', 'nedenler'],
+  ['sebebi', 'nedeni'],
+  ['neticeleri', 'sonuçları'],
+  ['neticeler', 'sonuçlar'],
+  ['neticesi', 'sonucu'],
+  ['hadiseler', 'olaylar'],
+  ['meseleler', 'sorunlar'],
+  ['gayreti', 'çabası'],
+  ['gayretleri', 'çabaları'],
+  ['gayretle', 'çabayla'],
+  ['hususlar', 'konular'],
+  ['hususunda', 'konusunda'],
+  ['şartları', 'koşulları'],
+  ['şartlar', 'koşullar'],
+  ['ihtiyaçlar', 'gereksinimler'],
+  ['tedbirler', 'önlemler'],
+  ['deliller', 'kanıtlar'],
+  ['kusurlar', 'hatalar'],
+  ['süratle', 'hızla'],
+  ['senelerdir', 'yıllardır'],
+  ['seneler', 'yıllar'],
+  ['asırlardır', 'yüzyıllardır'],
+  ['asırlar', 'yüzyıllar'],
+  ['vakitlerde', 'zamanlarda'],
+  ['vakitler', 'zamanlar'],
+  ['vakitte', 'zamanda'],
+  ['talebelerin', 'öğrencilerin'],
+  ['muallimler', 'öğretmenler'],
+  ['müesseseler', 'kurumlar'],
 ];
 
 const SYNONYM_LOOKUP_MAP: Record<string, string> = Object.fromEntries(
   LEVEL_2_SYNONYM_PAIRS.map(([src, dst]) => [src.toLocaleLowerCase('tr-TR'), dst])
 );
+
+// Çift yönlü tek-kelimelik eş anlamlı tablosu (ör. önemli ↔ mühim, ehemmiyetli)
+const BIDIRECTIONAL_SYNONYM_MAP: Map<string, string[]> = (() => {
+  const map = new Map<string, Set<string>>();
+  const addPair = (a: string, b: string) => {
+    const ka = a.toLocaleLowerCase('tr-TR').trim();
+    const kb = b.toLocaleLowerCase('tr-TR').trim();
+    if (!ka || !kb || ka === kb) return;
+    if (!map.has(ka)) map.set(ka, new Set());
+    map.get(ka)!.add(kb);
+  };
+  for (const [src, dst] of LEVEL_2_SYNONYM_PAIRS) {
+    addPair(src, dst);
+    if (!src.includes(' ') && !dst.includes(' ')) {
+      addPair(dst, src);
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (const [k, set] of map.entries()) {
+    out.set(k, [...set]);
+  }
+  return out;
+})();
+
+/**
+ * Verilen kelime için kural motorunun kürasyonlu eş anlamlı karşılıklarını döndürür (çift yönlü).
+ */
+export function getCuratedSynonyms(word: string): string[] {
+  const key = normalizeTurkishWord(word);
+  if (!key) return [];
+  return BIDIRECTIONAL_SYNONYM_MAP.get(key) ?? [];
+}
+
+/**
+ * Temel eğitim kavram sözlüğünde (TERM_GLOSSARY) tam eşleşme varsa döndürür.
+ */
+export function getCuratedGlossaryEntry(
+  word: string
+): { key: string; meaning: string; example: string } | null {
+  const key = normalizeTurkishWord(word);
+  if (!key) return null;
+  if (TERM_GLOSSARY[key]) {
+    return { key, ...TERM_GLOSSARY[key] };
+  }
+  return null;
+}
 
 const LEVEL_2_SYNONYMS: Array<[RegExp, string]> = [
   // Uzun ifadeler önce eşleşsin (ör. "bunun yanı sıra" > "ayrıca")
@@ -787,6 +883,8 @@ export function defineWordWithRuleEngine(word: string, sentence: string): WordDe
       example: shortSentence
         ? `Metindeki kullanım: ${shortSentence}`
         : `"${cleanWord}" yerine "${synonymHit}" diyebiliriz.`,
+      synonyms: getCuratedSynonyms(base),
+      sourceLabel: 'Eş Anlamlı Sözlüğü',
       engine: 'rule-fallback',
     };
   }
@@ -795,10 +893,11 @@ export function defineWordWithRuleEngine(word: string, sentence: string): WordDe
   return {
     word: cleanWord,
     sentence,
-    meaning: `"${cleanWord}" bu cümlede metnin anlattığı olayı ya da özelliği açıklamak için kullanılan bir kelimedir. Kural motoru (önizleme) yalnızca temel kavram ve eş anlamlı sözlüğünü içerir; ayrıntılı tanım için yerel LLM bağlayabilirsin.`,
+    meaning: `"${cleanWord}" çevrimdışı Türkçe sözlükte bulunamadı. Kelimenin yazımını kontrol edebilir veya kök hâlini aratabilirsin.`,
     example: shortSentence
       ? `Metindeki kullanım: ${shortSentence}`
-      : `${cleanWord} kelimesini cümlede tekrar okuyalım.`,
+      : '',
+    sourceLabel: 'Çevrimdışı Sözlük',
     engine: 'rule-fallback',
   };
 }

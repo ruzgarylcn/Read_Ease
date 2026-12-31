@@ -1,27 +1,24 @@
-import React, { useEffect, useRef } from 'react';
-import { Volume2, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { WordDefinition } from '../lib/types';
 
 interface WordGlossaryProps {
   definition: WordDefinition | null;
   loading: boolean;
   onClose: () => void;
-  onSpeak: (text: string) => void;
-  canSpeak: boolean;
-  ttsNotice: string | null;
+  onLookupWord?: (word: string) => void;
 }
 
 export const WordGlossary: React.FC<WordGlossaryProps> = ({
   definition,
   loading,
   onClose,
-  onSpeak,
-  canSpeak,
-  ttsNotice,
+  onLookupWord,
 }) => {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const prevFocusRef = useRef<HTMLElement | null>(null);
+  const [query, setQuery] = useState('');
 
   useEffect(() => {
     if (!definition && !loading) return;
@@ -61,6 +58,21 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
 
   if (!definition && !loading) return null;
 
+  const meanings = definition
+    ? definition.meaning
+        .split(/\s*;\s*/)
+        .map((m) => m.trim())
+        .filter(Boolean)
+    : [];
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = query.trim();
+    if (!cleaned || !onLookupWord) return;
+    onLookupWord(cleaned);
+    setQuery('');
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center"
@@ -82,17 +94,22 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
         }}
       >
         <div className="flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
-              {definition
-                ? definition.engine === 'local-llm'
-                  ? 'Kelime Sözlüğü · Yerel LLM bağlı'
-                  : 'Kelime Sözlüğü · Kural motoru (önizleme)'
-                : 'Kelime Sözlüğü'}
+              {definition?.sourceLabel
+                ? `Kelime Sözlüğü · ${definition.sourceLabel}`
+                : definition?.engine === 'local-llm'
+                  ? 'Kelime Sözlüğü · Yerel LLM'
+                  : 'Kelime Sözlüğü'}
             </p>
-            <h2 className="mt-1 text-2xl font-bold">
+            <h2 className="mt-1 text-2xl font-bold break-words">
               {loading ? 'Açıklama hazırlanıyor...' : definition?.word}
             </h2>
+            {!loading && definition?.root && (
+              <p className="mt-1 text-sm font-medium" style={{ color: 'var(--re-accent)' }}>
+                Kök: {definition.root}
+              </p>
+            )}
           </div>
           <button
             ref={closeBtnRef}
@@ -111,9 +128,43 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
           </button>
         </div>
 
+        {onLookupWord && (
+          <form onSubmit={handleSearch} className="mt-4 flex items-center gap-2">
+            <label htmlFor="re-modal-dict-search" className="sr-only">
+              Başka kelime ara
+            </label>
+            <input
+              id="re-modal-dict-search"
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Başka bir kelime ara..."
+              className="min-h-[40px] flex-1 rounded-lg border px-3 py-1.5 text-sm"
+              style={{
+                backgroundColor: 'var(--re-surface)',
+                borderColor: 'var(--re-border)',
+                color: 'var(--re-text)',
+              }}
+            />
+            <button
+              type="submit"
+              aria-label="Kelime ara"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
+              style={{
+                backgroundColor: 'var(--re-surface)',
+                borderColor: 'var(--re-border)',
+                color: 'var(--re-text)',
+              }}
+            >
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Ara</span>
+            </button>
+          </form>
+        )}
+
         {loading && (
           <p className="mt-4 text-base leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
-            Bu kelimenin cümledeki anlamı bulunuyor.
+            Bu kelimenin Türkçe anlamı aranıyor.
           </p>
         )}
 
@@ -123,13 +174,65 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
               <p className="text-sm font-semibold" style={{ color: 'var(--re-text-muted)' }}>
                 Anlamı
               </p>
-              <p
-                className="mt-1 text-lg re-reader-prose"
-                style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
-              >
-                {definition.meaning}
-              </p>
+              {meanings.length <= 1 ? (
+                <p
+                  className="mt-1 text-lg re-reader-prose"
+                  style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+                >
+                  {definition.meaning}
+                </p>
+              ) : (
+                <ol
+                  className="mt-1.5 list-decimal space-y-1.5 pl-5 text-base re-reader-prose"
+                  style={{ fontFamily: 'var(--re-reader-font)', lineHeight: 1.7 }}
+                >
+                  {meanings.map((m, idx) => (
+                    <li key={idx}>{m}</li>
+                  ))}
+                </ol>
+              )}
             </div>
+
+            {definition.synonyms && definition.synonyms.length > 0 && (
+              <div>
+                <p className="text-sm font-semibold" style={{ color: 'var(--re-text-muted)' }}>
+                  Eş anlamlı / yakın kelimeler
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {definition.synonyms.map((syn) =>
+                    onLookupWord ? (
+                      <button
+                        key={syn}
+                        type="button"
+                        onClick={() => onLookupWord(syn)}
+                        className="rounded-lg border px-2.5 py-1 text-sm font-medium cursor-pointer transition-colors hover:opacity-80"
+                        style={{
+                          backgroundColor: 'var(--re-surface)',
+                          borderColor: 'var(--re-border)',
+                          color: 'var(--re-accent)',
+                          fontFamily: 'var(--re-reader-font)',
+                        }}
+                      >
+                        {syn}
+                      </button>
+                    ) : (
+                      <span
+                        key={syn}
+                        className="rounded-lg border px-2.5 py-1 text-sm font-medium"
+                        style={{
+                          backgroundColor: 'var(--re-surface)',
+                          borderColor: 'var(--re-border)',
+                          color: 'var(--re-text)',
+                          fontFamily: 'var(--re-reader-font)',
+                        }}
+                      >
+                        {syn}
+                      </span>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
 
             {definition.example && (
               <div
@@ -140,7 +243,7 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
                 }}
               >
                 <p className="text-sm font-semibold" style={{ color: 'var(--re-text-muted)' }}>
-                  Örnek cümle
+                  Örnek kullanım
                 </p>
                 <p
                   className="mt-1 text-base re-reader-prose"
@@ -151,37 +254,9 @@ export const WordGlossary: React.FC<WordGlossaryProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => onSpeak(`${definition.word}. ${definition.meaning}`)}
-                aria-label="Kelime anlamını dinle"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-base font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                style={{
-                  backgroundColor: 'var(--re-accent)',
-                  color: 'var(--re-accent-text)',
-                }}
-              >
-                <Volume2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>Dinle</span>
-              </button>
-              <span className="text-sm" style={{ color: 'var(--re-text-muted)' }}>
-                Kapatmak için Esc tuşuna basabilirsin.
-              </span>
-            </div>
-
-            {ttsNotice && (!canSpeak || ttsNotice.includes('bulunamadı')) && (
-              <p
-                className="rounded-lg border px-4 py-2.5 text-sm font-medium"
-                style={{
-                  backgroundColor: 'var(--re-warn-bg)',
-                  borderColor: 'var(--re-border)',
-                  color: 'var(--re-warn)',
-                }}
-              >
-                {ttsNotice}
-              </p>
-            )}
+            <p className="pt-1 text-sm" style={{ color: 'var(--re-text-muted)' }}>
+              Kapatmak için Esc tuşuna basabilirsin.
+            </p>
           </div>
         )}
       </div>

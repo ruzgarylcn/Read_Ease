@@ -5,18 +5,14 @@ import { AppView } from './lib/types';
 import { probeLocalBackend } from './lib/api';
 import { DYSLEXIA_FONT_CSS, getFontCss } from './lib/themes';
 import { ReaderView } from './components/ReaderView';
-import { QuizPanel } from './components/QuizPanel';
 import { MetricsPanel } from './components/MetricsPanel';
-import { TeacherMode } from './components/TeacherMode';
 import { PrivacyPanel } from './components/PrivacyPanel';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { OfflineIndicator } from './components/PWAInstallButton';
 
 const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
   { id: 'read', label: 'Oku' },
-  { id: 'quiz', label: 'Quiz' },
   { id: 'metrics', label: 'Ölçüm' },
-  { id: 'teacher', label: 'Öğretmen' },
   { id: 'privacy', label: 'Gizlilik' },
 ];
 
@@ -27,7 +23,6 @@ export default function App() {
     settingsOpen,
     setSettingsOpen,
     settings,
-    localModelInfo,
     setLocalModelInfo,
     updateSettings,
     readingState,
@@ -105,11 +100,6 @@ export default function App() {
     };
   }, [readingState, activeView, settingsOpen, ttsPlaying, tickReadingSecond, tickListeningSecond]);
 
-  const usingLocalLlm = settings.preferLocalBackend && localModelInfo.connected;
-  const activeEngineLabel = usingLocalLlm
-    ? localModelInfo.engineName
-    : 'Kural motoru (önizleme)';
-
   return (
     <div
       className="min-h-screen flex flex-col"
@@ -181,34 +171,10 @@ export default function App() {
       </header>
 
       <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <div
-          className="mb-6 flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm"
-          style={{ borderColor: 'var(--re-border)', color: 'var(--re-text-muted)' }}
-        >
-          <span>
-            Aktif motor: <strong style={{ color: 'var(--re-text)' }}>{activeEngineLabel}</strong>
-          </span>
-          <span>
-            Dış ağ bağlantısı kapalı · Veriler yalnızca bu cihazda tutulur
-          </span>
-        </div>
-
         {activeView === 'read' && <ReaderView />}
-        {activeView === 'quiz' && <QuizPanel />}
         {activeView === 'metrics' && <MetricsPanel />}
-        {activeView === 'teacher' && <TeacherMode />}
         {activeView === 'privacy' && <PrivacyPanel />}
       </main>
-
-      <footer
-        className="border-t py-5"
-        style={{ borderColor: 'var(--re-border)', color: 'var(--re-text-muted)' }}
-      >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 text-sm sm:px-6">
-          <span>ReadEase · Disleksi dostu, tamamen çevrimdışı Türkçe okuma asistanı</span>
-          <span>KVKK uyumlu · Telemetri ve analitik içermez</span>
-        </div>
-      </footer>
 
       <SettingsDrawer returnFocusRef={settingsBtnRef} />
       <OfflineIndicator />

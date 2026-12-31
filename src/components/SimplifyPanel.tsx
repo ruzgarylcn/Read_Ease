@@ -4,7 +4,6 @@ import {
   Lock,
   Sparkles,
   Square,
-  Volume2,
 } from 'lucide-react';
 import {
   SimplifiedItem,
@@ -30,10 +29,7 @@ interface SimplifyPanelProps {
   activeEngineLabel: string;
   summary: SummaryResult | null;
   summaryBusy: boolean;
-  summarySpeaking: boolean;
   onSummarize: () => void;
-  onSpeakSummary: (text: string) => void;
-  ttsNotice: string | null;
   syllableColors: boolean;
   originalFontCss: string;
   originalFontFamily: string;
@@ -91,10 +87,7 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
   activeEngineLabel,
   summary,
   summaryBusy,
-  summarySpeaking,
   onSummarize,
-  onSpeakSummary,
-  ttsNotice,
   syllableColors,
   originalFontCss,
   originalFontFamily,
@@ -288,19 +281,6 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
                 </p>
                 <h3 className="text-lg font-bold">Kısa Özet</h3>
               </div>
-
-              <button
-                type="button"
-                onClick={() => onSpeakSummary(summary.summary_sentences.join(' '))}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                style={{
-                  backgroundColor: 'var(--re-accent)',
-                  color: 'var(--re-accent-text)',
-                }}
-              >
-                <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{summarySpeaking ? 'Okunuyor...' : 'Özeti Dinle'}</span>
-              </button>
             </div>
 
             <ul
@@ -317,12 +297,6 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
                 <li key={i}>{line}</li>
               ))}
             </ul>
-
-            {ttsNotice && (
-              <p className="mt-3 text-sm font-semibold" style={{ color: 'var(--re-warn)' }}>
-                {ttsNotice}
-              </p>
-            )}
           </div>
         )}
       </div>
@@ -416,10 +390,51 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
             ))}
           </div>
 
-          {/* Korunan Teknik Terimler Sözlüğü */}
+          {/* Metindeki Eş Anlamlı Kelimeler (Tüm metinlerde çevrimdışı sözlük destekli) */}
+          {result && result.synonyms && result.synonyms.length > 0 && (
+            <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--re-border)' }}>
+              <h4 className="text-base font-bold">Metindeki Eş Anlamlı Kelimeler</h4>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+                {result.synonyms.map((s) => (
+                  <div
+                    key={`${s.word}-${s.root}`}
+                    className="rounded-lg border p-3.5"
+                    style={{
+                      backgroundColor: 'var(--re-surface)',
+                      borderColor: 'var(--re-border)',
+                    }}
+                  >
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <button
+                        type="button"
+                        onClick={() => onWordClick(s.root, '')}
+                        className="text-base font-bold cursor-pointer hover:underline text-left"
+                        style={{ color: 'var(--re-text)', fontFamily: fontCss }}
+                      >
+                        {s.word}
+                      </button>
+                      {s.root !== s.word.toLocaleLowerCase('tr-TR') && (
+                        <span className="text-xs" style={{ color: 'var(--re-text-muted)' }}>
+                          ({s.root})
+                        </span>
+                      )}
+                    </div>
+                    <p
+                      className="mt-1 text-sm leading-relaxed"
+                      style={{ color: 'var(--re-accent)', fontFamily: fontCss }}
+                    >
+                      {s.synonyms.join(', ')}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Metin Sözlüğü (Çevrimdışı sözlük + temel kavramlar) */}
           {result && result.glossary.length > 0 && (
             <div className="mt-6 border-t pt-5" style={{ borderColor: 'var(--re-border)' }}>
-              <h4 className="text-base font-bold">Korunan Terimler Sözlüğü</h4>
+              <h4 className="text-base font-bold">Metin Sözlüğü</h4>
               <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                 {result.glossary.map((g) => (
                   <div
@@ -430,8 +445,19 @@ export const SimplifyPanel: React.FC<SimplifyPanelProps> = ({
                       borderColor: 'var(--re-border)',
                     }}
                   >
-                    <dt className="text-base font-bold">{g.term}</dt>
-                    <dd className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
+                    <dt className="text-base font-bold" style={{ fontFamily: fontCss }}>
+                      <button
+                        type="button"
+                        onClick={() => onWordClick(g.term, '')}
+                        className="cursor-pointer hover:underline text-left"
+                      >
+                        {g.term}
+                      </button>
+                    </dt>
+                    <dd
+                      className="mt-1 text-sm leading-relaxed"
+                      style={{ color: 'var(--re-text-muted)', fontFamily: fontCss }}
+                    >
                       {g.meaning}
                     </dd>
                   </div>

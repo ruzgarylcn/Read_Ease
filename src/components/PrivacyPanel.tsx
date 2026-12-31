@@ -223,7 +223,7 @@ export const PrivacyPanel: React.FC = () => {
       >
         <h2 className="text-lg font-bold">Tüm Verileri Sil</h2>
         <p className="mt-1 text-sm leading-relaxed" style={{ color: 'var(--re-text-muted)' }}>
-          Bu cihazdaki tüm oturum kayıtlarını, özel metinleri, quiz sonuçlarını, SQLite veritabanını
+          Bu cihazdaki tüm oturum kayıtlarını, özel metinleri, SQLite veritabanını
           ve önbellekleri kalıcı olarak temizler. Uygulama kabuğu çevrimdışı çalışmaya devam eder.
         </p>
 

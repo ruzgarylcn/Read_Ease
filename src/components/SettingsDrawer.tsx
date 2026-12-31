@@ -143,7 +143,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }
               ))}
             </select>
             <p className="mt-1.5 text-xs" style={{ color: 'var(--re-text-muted)' }}>
-              Sadeleştirilmiş metin, özet, sözlük ve quiz her zaman OpenDyslexic kullanır.
+              Sadeleştirilmiş metin, özet ve sözlük her zaman OpenDyslexic kullanır.
             </p>
             {fontWarning && (
               <p className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--re-warn)' }}>

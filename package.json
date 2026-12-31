@@ -5,9 +5,8 @@
   "type": "module",
   "scripts": {
     "copy-ocr-assets": "node scripts/copy-ocr-assets.mjs",
-    "copy-tts-assets": "node scripts/copy-tts-assets.mjs",
-    "predev": "npm run copy-ocr-assets && npm run copy-tts-assets",
-    "prebuild": "npm run copy-ocr-assets && npm run copy-tts-assets",
+    "predev": "npm run copy-ocr-assets",
+    "prebuild": "npm run copy-ocr-assets",
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
@@ -17,7 +16,6 @@
     "test:py": "pytest readease/tests -q"
   },
   "dependencies": {
-    "@echogarden/espeak-ng-emscripten": "^0.3.5",
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
     "@fontsource/lexend": "^6.0.1",
     "@fontsource/opendyslexic": "^6.0.0",

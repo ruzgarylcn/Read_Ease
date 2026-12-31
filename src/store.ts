@@ -264,14 +264,33 @@ export const useReadEaseStore = create<ReadEaseState>((set, get) => ({
   },
 
   deleteLibraryText: (id) => {
-    const nextLibrary = get().library.filter((t) => t.id !== id);
+    const st = get();
+    const nextLibrary = st.library.filter((t) => t.id !== id);
     const safeLibrary = nextLibrary.length > 0 ? nextLibrary : SAMPLE_TEXTS;
     savePersisted({
-      settings: get().settings,
+      settings: st.settings,
       library: safeLibrary,
-      sessions: get().sessions,
+      sessions: st.sessions,
     });
-    set({ library: safeLibrary });
+    if (st.activeTextId === id) {
+      const fallback = safeLibrary[0];
+      set({
+        library: safeLibrary,
+        activeTextId: fallback.id,
+        activeTextTitle: fallback.title,
+        activeTextContent: fallback.content,
+        simplification: null,
+        summary: null,
+        quizData: null,
+        readingState: 'idle',
+        readingSeconds: 0,
+        completedReadingSeconds: null,
+        listeningSeconds: 0,
+        lastSessionSyncNote: null,
+      });
+    } else {
+      set({ library: safeLibrary });
+    }
   },
 
   setSimplification: (simplification) => set({ simplification }),

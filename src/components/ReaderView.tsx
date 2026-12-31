@@ -7,24 +7,23 @@ import {
   Focus,
   Highlighter,
   Layers,
-  ListChecks,
   Play,
   Ruler,
   Search,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { useReadEaseStore } from '../store';
 import { DYSLEXIA_FONT_CSS, getFontCss } from '../lib/themes';
 import { splitPunctuation, syllabifyWord } from '../lib/syllabify';
-import { countWords, splitIntoParagraphSentences } from '../lib/textUtils';
+import { splitIntoParagraphSentences } from '../lib/textUtils';
 import { extractTextFromPdf } from '../lib/pdfExtract';
 import { defineWord, LocalLlmError, simplifyText, summarizeText } from '../lib/api';
+import { loadTurkishDictionary } from '../lib/turkishDict';
 import { SimplifiedItem, WordDefinition } from '../lib/types';
 import { SimplifyPanel } from './SimplifyPanel';
-import { TtsPlayer } from './TtsPlayer';
 import { WordGlossary } from './WordGlossary';
 import { CameraCapture } from './CameraCapture';
-import { speakTextWithFallback } from '../lib/tts';
 
 function renderSyllableWord(token: string, enabled: boolean): React.ReactNode {
   if (!enabled) return token;
@@ -66,18 +65,17 @@ export const ReaderView: React.FC = () => {
     activeTextContent,
     selectLibraryText,
     setCustomText,
+    deleteLibraryText,
     simplification,
     setSimplification,
     summary,
     setSummary,
     localModelInfo,
-    setActiveView,
     readingState,
     readingSeconds,
     completedReadingSeconds,
     startReading,
     finishReading,
-    setTtsPlaying,
   } = useReadEaseStore();
 
   const [inputOpen, setInputOpen] = useState(false);
@@ -101,26 +99,21 @@ export const ReaderView: React.FC = () => {
 
   // Özet durumu
   const [summaryBusy, setSummaryBusy] = useState(false);
-  const [summarySpeaking, setSummarySpeaking] = useState(false);
 
   // Sözlük durumu
   const [glossaryDef, setGlossaryDef] = useState<WordDefinition | null>(null);
   const [glossaryLoading, setGlossaryLoading] = useState(false);
-  const [ttsNotice, setTtsNotice] = useState<string | null>(null);
 
-  // Okuma cetveli + Odak + Roving Focus (C3) + TTS vurgu senkronu
+  // Okuma cetveli + Odak + Roving Focus (C3)
   const readerBoxRef = useRef<HTMLDivElement | null>(null);
   const [rulerY, setRulerY] = useState(80);
   const [activeSentenceIdx, setActiveSentenceIdx] = useState<number>(0);
   const [focusedWordBySentence, setFocusedWordBySentence] = useState<Record<number, number>>({});
-  const [ttsSentenceIdx, setTtsSentenceIdx] = useState<number | null>(null);
-  const [ttsWordCharIdx, setTtsWordCharIdx] = useState<number | null>(null);
 
   const { paragraphs, allSentences: sentences } = useMemo(
     () => splitIntoParagraphSentences(activeTextContent),
     [activeTextContent]
   );
-  const wordCount = useMemo(() => countWords(activeTextContent), [activeTextContent]);
   const originalFontCss = getFontCss(settings.fontFamily);
   const isSimplifiedView = Boolean(simplification) || streamItems.length > 0;
   const activeReaderFontId = isSimplifiedView ? 'OpenDyslexic' : settings.fontFamily;
@@ -132,6 +125,11 @@ export const ReaderView: React.FC = () => {
     setSimplifyError(null);
     setCanFallbackToRule(false);
   }, [activeTextId]);
+
+  // Çevrimdışı Türkçe sözlüğü arka planda önbelleğe al (ilk tıklama anlık açılır)
+  useEffect(() => {
+    void loadTurkishDictionary();
+  }, []);
 
   const useLocalBackend = settings.preferLocalBackend && localModelInfo.connected;
   const activeEngineLabel = useLocalBackend ? localModelInfo.engineName : 'Kural motoru (önizleme)';
@@ -273,20 +271,6 @@ export const ReaderView: React.FC = () => {
     }
   };
 
-  const speakSingleText = (text: string) => {
-    void speakTextWithFallback({
-      text,
-      rate: settings.speechRate,
-      backendUrl: settings.backendUrl,
-      piperAvailable: localModelInfo.piperAvailable,
-      onPlayingChange: (playing) => {
-        setSummarySpeaking(playing);
-        setTtsPlaying(playing);
-      },
-      onWarning: setTtsNotice,
-    });
-  };
-
   const handleWordClick = async (rawToken: string, sentence: string) => {
     const { word } = splitPunctuation(rawToken);
     if (!word) return;
@@ -350,7 +334,7 @@ export const ReaderView: React.FC = () => {
     }
   };
 
-  const currentHighlightSentence = ttsSentenceIdx ?? activeSentenceIdx;
+  const currentHighlightSentence = activeSentenceIdx;
   const shownSeconds =
     readingState === 'finished' && completedReadingSeconds !== null
       ? completedReadingSeconds
@@ -422,10 +406,7 @@ export const ReaderView: React.FC = () => {
       <section aria-label="Metin Seçimi">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-medium" style={{ color: 'var(--re-text-muted)' }}>
-              {activeEngineLabel} · {wordCount} kelime · {sentences.length} cümle
-            </p>
-            <h1 className="mt-1 text-2xl font-bold sm:text-3xl" style={{ textWrap: 'balance' }}>
+            <h1 className="text-2xl font-bold sm:text-3xl" style={{ textWrap: 'balance' }}>
               {activeTextTitle}
             </h1>
           </div>
@@ -446,51 +427,62 @@ export const ReaderView: React.FC = () => {
               <Upload className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Metin Yapıştır / Yükle</span>
             </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveView('quiz')}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0"
-              style={{
-                backgroundColor: 'var(--re-surface)',
-                borderColor: 'var(--re-border)',
-                color: 'var(--re-text)',
-              }}
-            >
-              <ListChecks className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Soruları Çöz</span>
-            </button>
           </div>
         </div>
 
         {/* Örnek ve Kitaplık Metinleri */}
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {library.slice(0, 6).map((item) => {
+          {library.map((item) => {
             const selected = item.id === activeTextId;
+            const canDelete = item.source !== 'ornek';
             return (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => selectLibraryText(item.id)}
-                className="flex min-h-[74px] flex-col items-start rounded-xl border p-4 text-left cursor-pointer transition-colors"
+                className="relative flex min-h-[74px] items-stretch rounded-xl border transition-colors"
                 style={{
                   backgroundColor: selected ? 'var(--re-surface-alt)' : 'var(--re-surface)',
                   borderColor: selected ? 'var(--re-accent)' : 'var(--re-border)',
                   borderWidth: selected ? '2px' : '1px',
                   color: 'var(--re-text)',
                 }}
-                aria-pressed={selected}
               >
-                <span className="text-xs font-medium" style={{ color: 'var(--re-text-muted)' }}>
-                  {item.subject} · {item.gradeLabel} · {item.wordCount} kelime
-                  {item.source === 'kamera'
-                    ? ' · Kamera'
-                    : item.source === 'gorsel'
-                      ? ' · Görsel'
-                      : ''}
-                </span>
-                <span className="mt-1 text-base font-bold leading-snug">{item.title}</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => selectLibraryText(item.id)}
+                  className="flex flex-1 flex-col items-start p-4 text-left cursor-pointer min-w-0"
+                  aria-pressed={selected}
+                >
+                  <span className="text-xs font-medium" style={{ color: 'var(--re-text-muted)' }}>
+                    {item.subject} · {item.gradeLabel} · {item.wordCount} kelime
+                    {item.source === 'kamera'
+                      ? ' · Kamera'
+                      : item.source === 'gorsel'
+                        ? ' · Görsel'
+                        : item.source === 'kullanici'
+                          ? ' · Yapıştırılan'
+                          : ''}
+                  </span>
+                  <span className="mt-1 text-base font-bold leading-snug break-words">{item.title}</span>
+                </button>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteLibraryText(item.id);
+                    }}
+                    aria-label={`${item.title} metnini sil`}
+                    title="Metni sil"
+                    className="flex shrink-0 items-center justify-center border-l px-3 text-sm font-semibold cursor-pointer rounded-r-xl transition-colors hover:opacity-80"
+                    style={{
+                      borderColor: 'var(--re-border)',
+                      color: 'var(--re-warn)',
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
@@ -712,20 +704,6 @@ export const ReaderView: React.FC = () => {
         </form>
       </section>
 
-      {/* Sesli Okuyucu */}
-      <TtsPlayer
-        sentences={sentences}
-        rate={settings.speechRate}
-        onRateChange={(speechRate) => updateSettings({ speechRate })}
-        backendUrl={settings.backendUrl}
-        piperAvailable={localModelInfo.piperAvailable}
-        activeSentenceIndex={ttsSentenceIdx}
-        onSentenceChange={setTtsSentenceIdx}
-        onWordCharChange={setTtsWordCharIdx}
-        onPlayingChange={setTtsPlaying}
-        onStatusChange={setTtsNotice}
-      />
-
       {/* Disleksi Dostu Okuma Alanı (Paragraf koruma + Roving focus) */}
       <section
         aria-label="Okuma Metni"
@@ -769,13 +747,11 @@ export const ReaderView: React.FC = () => {
               {para.sentences.map((sentence, localIdx) => {
                 const sIdx = para.startSentenceIndex + localIdx;
                 const isActiveSentence = currentHighlightSentence === sIdx;
-                const isTtsSentence = ttsSentenceIdx === sIdx;
                 const dim = settings.focusMode && !isActiveSentence;
 
                 const parts = sentence.split(/(\s+)/);
                 const wordTokens = parts.filter((tok) => !/^\s+$/.test(tok) && tok.length > 0);
                 const rovingIdx = focusedWordBySentence[sIdx];
-                let charCursor = 0;
                 let wordCounter = -1;
 
                 return (
@@ -787,23 +763,14 @@ export const ReaderView: React.FC = () => {
                     onFocus={() => setActiveSentenceIdx(sIdx)}
                     onClick={() => setActiveSentenceIdx(sIdx)}
                     onKeyDown={(e) => handleSentenceKeyDown(e, sIdx, sentence, wordTokens)}
-                    className={`rounded-md ${dim ? 're-sentence-dim' : ''} ${
-                      isTtsSentence ? 're-sentence-active' : ''
-                    }`}
+                    className={`rounded-md ${dim ? 're-sentence-dim' : ''}`}
                   >
                     {parts.map((token, tIdx) => {
-                      const startPos = charCursor;
-                      charCursor += token.length;
                       if (/^\s+$/.test(token)) {
                         return <React.Fragment key={tIdx}>{token}</React.Fragment>;
                       }
                       wordCounter += 1;
                       const isRovingSelected = rovingIdx === wordCounter;
-                      const isWordHighlighted =
-                        isTtsSentence &&
-                        ttsWordCharIdx !== null &&
-                        ttsWordCharIdx >= startPos &&
-                        ttsWordCharIdx < startPos + token.length;
 
                       return (
                         <button
@@ -815,7 +782,7 @@ export const ReaderView: React.FC = () => {
                             setActiveSentenceIdx(sIdx);
                             void handleWordClick(token, sentence);
                           }}
-                          className={`re-word-btn ${isWordHighlighted ? 're-word-active' : ''}`}
+                          className="re-word-btn"
                           style={
                             isRovingSelected
                               ? {
@@ -869,10 +836,7 @@ export const ReaderView: React.FC = () => {
         activeEngineLabel={activeEngineLabel}
         summary={summary}
         summaryBusy={summaryBusy}
-        summarySpeaking={summarySpeaking}
         onSummarize={() => void handleSummarize()}
-        onSpeakSummary={(txt) => speakSingleText(txt)}
-        ttsNotice={ttsNotice}
         syllableColors={settings.syllableColors}
         originalFontCss={originalFontCss}
         originalFontFamily={settings.fontFamily}
@@ -888,13 +852,14 @@ export const ReaderView: React.FC = () => {
       <WordGlossary
         definition={glossaryDef}
         loading={glossaryLoading}
+        onLookupWord={(term) => {
+          const contextSentence = sentences[activeSentenceIdx] ?? '';
+          void handleWordClick(term, contextSentence);
+        }}
         onClose={() => {
           setGlossaryDef(null);
           setGlossaryLoading(false);
         }}
-        onSpeak={speakSingleText}
-        canSpeak={true}
-        ttsNotice={ttsNotice}
       />
 
       <CameraCapture

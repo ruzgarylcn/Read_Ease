@@ -236,7 +236,7 @@ export const MetricsPanel: React.FC = () => {
 
         {sessions.length === 0 ? (
           <p className="py-8 text-base" style={{ color: 'var(--re-text-muted)' }}>
-            Henüz kayıtlı oturum yok. Bir metin okuyup quiz bölümünde sonucu kaydettiğinde burada görünür.
+            Henüz kayıtlı oturum yok. Okuma ölçümleri kaydedildiğinde burada görünür.
           </p>
         ) : (
           <div className="overflow-x-auto">

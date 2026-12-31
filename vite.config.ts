@@ -47,20 +47,8 @@ export default defineConfig(() => {
         },
         workbox: {
           // Harici CDN/font önbellekleme kasıtlı olarak yok; tüm varlıklar yereldir.
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs,wasm,gz,data}'],
-          maximumFileSizeToCacheInBytes: 28 * 1024 * 1024,
-          runtimeCaching: [
-            {
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/tts/'),
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'readease-local-tts',
-                expiration: {
-                  maxEntries: 4,
-                },
-              },
-            },
-          ],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mjs,wasm,gz,json}'],
+          maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         },
         devOptions: {
           enabled: true,
