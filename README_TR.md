@@ -4,9 +4,9 @@ ReadEase, disleksi tanılı öğrencilerin (10–18 yaş) yoğun Türkçe metinl
 
 - **Çalışma anında sıfır ağ**: `fetch`/`XMLHttpRequest` koruyucusu yalnızca `localhost`, `127.0.0.1`, `::1` ve aynı köken isteklerine izin verir. Üretim CSP politikasında `script-src` içinde `'unsafe-inline'` bulunmaz; yerel WASM OCR için yalnızca `'wasm-unsafe-eval'` izinlidir.
 - **F11 Kamerayla Tara (Tamamen Yerel OCR)**: Tesseract.js WASM + `@tesseract.js-data/tur` dil verisi npm üzerinden gelir; `npm ci` sonrasında **tamamen internetsiz** çalışır. Görüntüler yalnızca cihazda işlenir, asla kaydedilmez veya dışarı gönderilmez; yalnızca çıkarılan metin **`Kamera Taraması`** / **`Görsel Taraması`** etiketiyle kitaplığa eklenir.
-- **Okuyucu Fontu Kilidi**: Varsayılan **OpenDyslexic** (veya seçtiğiniz font) `--re-reader-font` CSS değişkeniyle okuma alanı, sadeleştirme sütunları, kısa özet, kelime sözlüğü ve quiz şıklarında tutarlı uygulanır.
+- **Disleksi Font Kilidi**: Orijinal metin varsayılan olarak **Times New Roman** (Ayarlar'dan değiştirilebilir) ile açılır. Sadeleştirilmiş metin, kısa özet, kelime sözlüğü ve quiz yüzeyleri `--re-reader-font` CSS değişkeniyle **her zaman OpenDyslexic** kullanır.
 - **Dürüst motor rozeti**: Arayüz her zaman gerçekten çalışan katmanı gösterir: **`Kural motoru (önizleme)`** veya **`Yerel LLM bağlı · <model adı>`**.
-- **Gizlilik öncelikli TTS**: Yalnızca `voice.localService === true` ve bulut adı içermeyen sesler kullanılır; yedek olarak özet, sözlük ve okuma alanında yerel Piper TTS (`tr_TR-dfki-medium`) devreye girer. Bulut sesleri asla çağrılmaz.
+- **Gizlilik öncelikli TTS**: Seslendirme öncelik sırası **Web Speech (`localService === true`) → yerel Piper TTS (`tr_TR-dfki-medium`) → yerleşik eSpeak-NG WASM** şeklindedir. Bulut sesleri asla çağrılmaz.
 - **Tek portta üretim modu**: Derlenen arayüz (`dist/`) doğrudan FastAPI sunucusu tarafından `http://127.0.0.1:8765` üzerinden sunulur.
 
 ## Hızlı Başlangıç (Sadece Arayüz / Kural Motoru + Yerel OCR)
@@ -14,6 +14,7 @@ ReadEase, disleksi tanılı öğrencilerin (10–18 yaş) yoğun Türkçe metinl
 ```bash
 npm ci
 npm run copy-ocr-assets  # İsteğe bağlı: predev ve prebuild bunu otomatik çalıştırır
+npm run copy-tts-assets  # İsteğe bağlı: predev ve prebuild eSpeak-NG varlıklarını kopyalar
 npm run dev              # Geliştirme: http://localhost:3000
 npm run lint             # TypeScript kontrolü
 npm test                 # TypeScript birim, D1 regex, OCR ön işleme ve SSE testleri
@@ -54,3 +55,7 @@ pytest readease/tests -q                    # Python: API, SSE, şema, CSV, par�
 - `readease/docs/DEMO-SENARYOSU.md` — Uçak modu kamera OCR ve tek portta üretim demosu
 - `readease/docs/VELI-ONAM-FORMU.md` — Veli onam formu şablonu
 - `models/README.md` — USB ile çevrimdışı model dağıtım adımları
+
+## Tek Dosya Demo (`readease/index.html`)
+
+`readease/index.html`, kurulum gerektirmeyen tanıtım amaçlı tek dosyalı çevrimdışı kopyadır. **OpenDyslexic** fontu gömülü değildir ve yerel OCR / LLM / eSpeak-NG WASM içermez; gerçek pilot ve kullanım için kök dizindeki ana uygulamayı kullanın.

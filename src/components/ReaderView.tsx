@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useReadEaseStore } from '../store';
-import { getFontCss } from '../lib/themes';
+import { DYSLEXIA_FONT_CSS, getFontCss } from '../lib/themes';
 import { splitPunctuation, syllabifyWord } from '../lib/syllabify';
 import { countWords, splitIntoParagraphSentences } from '../lib/textUtils';
 import { extractTextFromPdf } from '../lib/pdfExtract';
@@ -122,10 +122,9 @@ export const ReaderView: React.FC = () => {
   );
   const wordCount = useMemo(() => countWords(activeTextContent), [activeTextContent]);
   const originalFontCss = getFontCss(settings.fontFamily);
-  const openDyslexicCss = getFontCss('OpenDyslexic');
   const isSimplifiedView = Boolean(simplification) || streamItems.length > 0;
   const activeReaderFontId = isSimplifiedView ? 'OpenDyslexic' : settings.fontFamily;
-  const readerFontCss = isSimplifiedView ? openDyslexicCss : originalFontCss;
+  const readerFontCss = isSimplifiedView ? DYSLEXIA_FONT_CSS : 'var(--re-original-font)';
 
   // Aktif metin değiştiğinde önceki akış öğelerini temizle ki font tekrar başlangıç fontuna dönsün.
   useEffect(() => {
@@ -877,7 +876,7 @@ export const ReaderView: React.FC = () => {
         syllableColors={settings.syllableColors}
         originalFontCss={originalFontCss}
         originalFontFamily={settings.fontFamily}
-        fontCss={openDyslexicCss}
+        fontCss={DYSLEXIA_FONT_CSS}
         fontFamily="OpenDyslexic"
         fontSize={settings.fontSize}
         lineHeight={settings.lineHeight}

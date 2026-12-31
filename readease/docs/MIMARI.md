@@ -7,8 +7,8 @@ ReadEase, disleksi tanılı öğrencilerin okuma verisini cihazdan asla çıkarm
 1. **İstemci (React 19 + TypeScript + Vite + Tailwind CSS + Zustand + PWA)**:
    - Uygulama başlangıcında `window.fetch` ve `XMLHttpRequest` sarmalanır (`Object.defineProperty` ile getter-only korumalı); yalnızca aynı köken, `localhost`, `127.0.0.1` ve `::1` isteklerine izin verilir.
    - Üretim derlemesinde (`vite.config.ts` → `strict-prod-csp`) `script-src` içinden `'unsafe-inline'` kaldırılır (`style-src` korunur).
-   - Yerel Tesseract.js WASM çekirdeğinin derlenebilmesi için `script-src` içinde yalnızca `'wasm-unsafe-eval'` izinlidir; bu yönerge genel `eval()` veya harici betik yürütmeyi **açmaz**.
-   - OpenDyslexic, Lexend ve Atkinson Hyperlegible fontları yerel olarak paketlenir; `--re-reader-font` CSS değişkeni okuma alanı, sadeleştirme, özet, sözlük ve quiz şıklarında ortak kullanılır.
+   - Yerel Tesseract.js WASM çekirdeği ve eSpeak-NG Blob-ESM yükleyicisi için `script-src` içinde `'wasm-unsafe-eval'` ve `blob:` izinlidir; `'unsafe-inline'` üretimde **kapalıdır**.
+   - OpenDyslexic, Lexend ve Atkinson Hyperlegible fontları yerel olarak paketlenir. `--re-original-font` kullanıcı tarafından seçilebilen orijinal metin fontunu (varsayılan **Times New Roman**) taşırken, `--re-reader-font` **her zaman OpenDyslexic** olarak kilitlidir ve sadeleştirilmiş metin, özet, sözlük ve quiz yüzeylerinde kullanılır.
    - PDF metin çıkarımı `pdfjs-dist` ve yerel worker ile yapılır.
 
 2. **Tek Portta Üretim Sunumu (FastAPI `127.0.0.1:8765`)**:
@@ -24,12 +24,13 @@ ReadEase, disleksi tanılı öğrencilerin okuma verisini cihazdan asla çıkarm
    - LLM isteği başarısız olduğunda sessizce kural motoruna düşülmez; kullanıcıya açık hata ve **"Kural motoruyla dene"** düğmesi sunulur.
 
 5. **Gizlilik Öncelikli Seslendirme (TTS)**:
-   - Web Speech API'de yalnızca `voice.localService === true` ve bulut adı içermeyen Türkçe sesler listelenir.
-   - Okuma alanı, kısa özet ve kelime sözlüğü (`speakTextWithFallback`) yerel ses yoksa `/api/tts` (Piper `tr_TR-dfki-medium`) WAV yedeğini kullanır.
+   - Öncelik zinciri: **Web Speech (`localService === true` ve bulut adı içermeyen Türkçe ses) → yerel Piper TTS (`/api/tts`, `tr_TR-dfki-medium`) → yerleşik eSpeak-NG WASM (`/tts/espeak-ng.js` + `espeak-ng.data`)**.
+   - Vite geliştirme sunucusunun `/public` altındaki dosyaları doğrudan ESM `import()` ile yüklemeye izin vermemesi nedeniyle `src/lib/espeakTts.ts`, betiği `fetch('/tts/espeak-ng.js')` ile okuyup `import.meta.url` değerini mutlak `/tts/` URL'sine çevirir ve **Blob URL üzerinden dinamik `import()`** ile başlatır (üretim CSP'deki `blob:` izni bu yüzdendir).
 
 6. **Tamamen Yerel Kamera OCR (`src/lib/ocr.ts` + `src/components/CameraCapture.tsx`)**:
    - `scripts/copy-ocr-assets.mjs`, `worker.min.js`, `tesseract-core*.wasm(.js)` ve `tur.traineddata.gz` (`4.0.0_best_int`) dosyalarını `npm` paketlerinden `public/ocr/` içine kopyalar ve `manifest.json` üretir.
-   - Workbox precache `wasm` ve `gz` dosyalarını (20 MB sınırıyla) çevrimdışı önbelleğe alır.
+   - `scripts/copy-tts-assets.mjs`, `@echogarden/espeak-ng-emscripten` paketinden `espeak-ng.js` ve `espeak-ng.data` (~22.9 MiB) dosyalarını `public/tts/` içine kopyalar.
+   - Workbox precache `wasm`, `gz` ve `data` dosyalarını (28 MB sınırıyla) çevrimdışı önbelleğe alır.
 
 ## 2. Kamera → Yerel OCR → Kitaplık Akış Şeması
 

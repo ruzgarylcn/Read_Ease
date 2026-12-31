@@ -35,6 +35,7 @@ Modeller `readease/scripts/setup_model.py` ile tek seferlik kurulur veya USB ile
 - **tesseract.js**: Apache-2.0
 - **tesseract.js-core**: Apache-2.0
 - **@tesseract.js-data/tur (tessdata_fast)**: Apache-2.0
+- **eSpeak-NG WASM (`@echogarden/espeak-ng-emscripten` 0.3.5)**: **GPL-3.0** (`package.json` beyanı; depo: `https://github.com/echogarden-project/espeak-ng-emscripten`, yukarı akış: `https://github.com/espeak-ng/espeak-ng`). Dağıtım veya paketleme sırasında GPL-3.0 kapsamında ilgili sürümün kaynak koduna erişim yükümlülüğü sağlanmalıdır.
 - **FastAPI / Pydantic / Uvicorn / httpx / pytest**: MIT / BSD-3-Clause
 - **llama-cpp-python**: MIT
 - **psutil**: BSD-3-Clause

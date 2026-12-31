@@ -169,7 +169,6 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['nihayetinde', 'sonunda'],
   ['evvela', 'önce'],
   ['ilk önce', 'önce'],
-  ['nitekim', 'gerçekte'],
   ['aksine', 'tersine'],
   ['şayet', 'eğer'],
   ['mademki', 'madem'],
@@ -196,44 +195,28 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['kafi', 'yeterli'],
   ['muazzam', 'çok büyük'],
   ['devasa', 'çok büyük'],
-  ['iri', 'büyük'],
   ['ufak', 'küçük'],
   ['süratli', 'hızlı'],
-  ['çevik', 'hızlı'],
-  ['ağır', 'yavaş'],
   ['yegâne', 'tek'],
   ['yegane', 'tek'],
   ['müşkül', 'zor'],
   ['çetin', 'zor'],
-  ['karmaşık', 'zor'],
   ['meşakkatli', 'zor'],
-  ['basit', 'kolay'],
   ['zahmetsiz', 'kolay'],
-  ['berrak', 'net'],
   ['aşikar', 'açık'],
   ['âşikâr', 'açık'],
-  ['belirgin', 'açık'],
   ['muğlak', 'belirsiz'],
   ['meçhul', 'bilinmeyen'],
-  ['mahrem', 'gizli'],
   ['kadim', 'çok eski'],
-  ['eski', 'geçmiş'],
   ['asırlık', 'çok eski'],
   ['çağdaş', 'modern'],
   ['güncel', 'yeni'],
   ['hakiki', 'gerçek'],
-  ['gerçekçi', 'mantıklı'],
   ['suni', 'yapay'],
   ['tuhaf', 'garip'],
   ['acayip', 'garip'],
-  ['ilginç', 'dikkat çekici'],
-  ['harika', 'çok güzel'],
-  ['mükemmel', 'çok iyi'],
-  ['kusursuz', 'tam'],
-  ['eksiksiz', 'tam'],
   ['nadide', 'nadir'],
   ['ender', 'nadir'],
-  ['sakin', 'sessiz'],
   ['mütevazı', 'alçakgönüllü'],
   ['cesur', 'yürekli'],
   ['azimli', 'kararlı'],
@@ -245,21 +228,14 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['tanınmış', 'ünlü'],
   ['yoksul', 'fakir'],
   ['varlıklı', 'zengin'],
-  ['kalabalık', 'yoğun'],
   ['müsait', 'uygun'],
   ['elverişli', 'uygun'],
   ['makul', 'uygun'],
-  ['kısmi', 'yarım'],
   ['umumi', 'genel'],
   ['hususi', 'özel'],
   ['mahalli', 'yerel'],
   ['milli', 'ulusal'],
   ['beynelmilel', 'uluslararası'],
-  ['küresel', 'dünya çapında'],
-  ['temel', 'ana'],
-  ['asli', 'ana'],
-  ['yaygın', 'sık görülen'],
-  ['seyrek', 'az görülen'],
   ['muhtaçtır', 'gerekir'],
   ['ihtiyacı vardır', 'gerekir'],
   // Sık kullanılan isimler (tam eşleşen yalın hâller)
@@ -278,7 +254,6 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['vaka', 'olay'],
   ['mesele', 'sorun'],
   ['problem', 'sorun'],
-  ['engel', 'zorluk'],
   ['imkân', 'fırsat'],
   ['imkan', 'fırsat'],
   ['olanak', 'fırsat'],
@@ -305,12 +280,9 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['şahıs', 'kişi'],
   ['birey', 'kişi'],
   ['fert', 'kişi'],
-  ['evlat', 'çocuk'],
   ['valide', 'anne'],
   ['peder', 'baba'],
   ['refik', 'arkadaş'],
-  ['dost', 'arkadaş'],
-  ['hasım', 'rakip'],
   ['münasebet', 'ilişki'],
   ['irtibat', 'bağlantı'],
   ['tesir', 'etki'],
@@ -326,9 +298,6 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['kainat', 'evren'],
   ['ziya', 'ışık'],
   ['sıhhat', 'sağlık'],
-  ['illet', 'hastalık'],
-  ['deva', 'ilaç'],
-  ['dert', 'sorun'],
   ['keder', 'üzüntü'],
   ['sevinç', 'mutluluk'],
   ['arzu', 'istek'],
@@ -337,13 +306,11 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['endişe', 'kaygı'],
   ['öfke', 'kızgınlık'],
   ['hürmet', 'saygı'],
-  ['muhabbet', 'sevgi'],
   ['şefkat', 'merhamet'],
   ['hatıra', 'anı'],
   ['rüya', 'düş'],
   ['hakikat', 'gerçek'],
   ['sürat', 'hız'],
-  ['miktar', 'ölçü'],
   ['ebat', 'boyut'],
   ['kıymet', 'değer'],
   ['fayda', 'yarar'],
@@ -360,26 +327,16 @@ const LEVEL_2_SYNONYM_PAIRS: Array<[string, string]> = [
   ['talebe', 'öğrenci'],
   ['muallim', 'öğretmen'],
   ['müessese', 'kurum'],
-  ['şirket', 'firma'],
   ['vasıta', 'araç'],
-  ['ikametgâh', 'ev'],
   ['müsabaka', 'yarışma'],
-  ['ödül', 'armağan'],
-  ['hediye', 'armağan'],
-  ['mektup', 'yazılı mesaj'],
-  ['haber', 'bilgi'],
-  ['duyuru', 'ilan'],
   ['tavsiye', 'öneri'],
   ['ikaz', 'uyarı'],
   ['tenkit', 'eleştiri'],
   ['münakaşa', 'tartışma'],
   ['mutabakat', 'anlaşma'],
-  ['itiraz', 'karşı çıkma'],
   ['talep', 'istek'],
   ['müsaade', 'izin'],
-  ['yasak', 'kısıtlama'],
   ['tedbir', 'önlem'],
-  ['çözüm', 'çare'],
   // Örnek metin ve genel akademik fiil kalıpları
   ['kanıtlamaktadır', 'gösteriyor'],
   ['işaret etmektedir', 'gösteriyor'],
@@ -469,7 +426,6 @@ const LEVEL_3_REWRITES: Array<[RegExp, string]> = [
   [trWordRegex('adı verilir'), 'denir'],
   [trWordRegex('olarak adlandırılır'), 'denir'],
   [trWordRegex('söz konusu olan'), 'bu'],
-  [trWordRegex('söz konusu'), 'bu'],
   [trWordRegex('meydana gelmektedir'), 'oluyor'],
   [trWordRegex('meydana geldi'), 'oldu'],
   [trWordRegex('meydana gelir'), 'olur'],
@@ -496,8 +452,6 @@ const LEVEL_3_REWRITES: Array<[RegExp, string]> = [
   [trWordRegex('vasıtasıyla'), 'ile'],
   [trWordRegex('maksadıyla'), 'için'],
   [trWordRegex('amacıyla'), 'için'],
-  [trWordRegex('nedeniyle'), 'yüzünden'],
-  [trWordRegex('sebebiyle'), 'yüzünden'],
   [trWordRegex('inşa ettirdi'), 'yaptırdı'],
   [trWordRegex('sunuluyordu'), 'veriliyordu'],
   [trWordRegex('kaleme alan kişinin'), 'yazan kişinin'],
@@ -692,6 +646,7 @@ export async function simplifyWithRuleEngine(
   const sentences = splitIntoSentences(text);
   const items: SimplifiedItem[] = [];
   let revertedCount = 0;
+  let hardSplitCount = 0;
 
   for (let i = 0; i < sentences.length; i++) {
     if (signal?.aborted) {
@@ -701,6 +656,10 @@ export async function simplifyWithRuleEngine(
     const original = sentences[i];
     const ruleOut = applyRulesToText(original, level);
     let simplified = ruleOut.text;
+
+    if (ruleOut.hardSplit) {
+      hardSplitCount += 1;
+    }
 
     // Kalite modu ikinci geçiş: olgu/sayı/özel isim kaybı varsa orijinal cümleyi koru
     if (qualityMode) {
@@ -732,9 +691,14 @@ export async function simplifyWithRuleEngine(
     }
   }
 
-  const warnings: string[] = [];
+  const warnings: string[] = [
+    'Bu çıktı yerel LLM bağlı olmadığı için kural tabanlı önizleme motoruyla üretildi.',
+  ];
   if (revertedCount > 0) {
     warnings.push(`Olgu kaybı riski nedeniyle ${revertedCount} cümlede orijinal metin korundu.`);
+  }
+  if (hardSplitCount > 0) {
+    warnings.push(`${hardSplitCount} cümle kural motorunda tam sadeleştirilemedi.`);
   }
 
   return {

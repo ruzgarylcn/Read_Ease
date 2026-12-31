@@ -186,7 +186,40 @@ async function runTests() {
     ['chunk_start', 'items', 'done']
   );
 
-  console.log('Başarılı: ruleEngine (A1/A2/A3/A5/D1) ve SSE parse testlerinin tamamı geçti.');
+  // === T2: Anlam-bozan eş anlamlı çiftleri temizlendi ===
+  const t2 = async (src: string, keep: string, ban: string) => {
+    const r = await simplifyWithRuleEngine(src, 3, false, undefined, undefined, 0);
+    const out = r.items.map((i) => i.simplified).join(' ').toLocaleLowerCase('tr-TR');
+    assert.ok(out.includes(keep), `"${keep}" korunmalı: ${src}`);
+    assert.ok(!out.includes(ban), `"${ban}" üretilmemeli: ${src}`);
+  };
+  await t2('Bu basit bir sorudur.', 'basit', 'kolay');
+  await t2('Ağır bir yük taşıyordu.', 'ağır', 'yavaş');
+  await t2('Eski bir evde oturdu.', 'eski', 'geçmiş');
+  await t2('Sakin bir deniz vardı.', 'sakin', 'sessiz');
+  await t2('Gerçekçi bir plan yaptı.', 'gerçekçi', 'mantıklı');
+  await t2('Kısmi bir iyileşme oldu.', 'kısmi', 'yarım');
+  await t2('Bu engel aşılabilir.', 'engel', 'zorluk');
+  await t2('Mektup geleneği yavaşlamayı hatırlatır.', 'mektup', 'yazılı mesaj');
+  await t2('Ödül töreni yarın yapılacak.', 'ödül', 'armağan');
+  await t2('Yağmur nedeniyle yol kapandı.', 'nedeniyle', 'yüzünden');
+  await t2('Temel bir kural vardır.', 'temel', 'ana');
+  await t2('Küresel bir sorun var.', 'küresel', 'dünya çapında');
+
+  // === T3: Dürüstlük ve hardSplit uyarıları ===
+  const hs = await simplifyWithRuleEngine(
+    'Sabah erkenden yola çıkan yolcular akşamüstü küçük bir kasabanın taş hanına ulaştılar sonunda.',
+    1,
+    false,
+    undefined,
+    undefined,
+    0
+  );
+  const hsWarnings = hs.warnings ?? [];
+  assert.ok(hsWarnings.some((w) => w.includes('kural tabanlı önizleme')), 'Temel uyarı dönmeli');
+  assert.ok(hsWarnings.some((w) => w.includes('tam sadeleştirilemedi')), 'hardSplit uyarısı dönmeli');
+
+  console.log('Başarılı: ruleEngine (A1/A2/A3/A5/D1/T2/T3) ve SSE parse testlerinin tamamı geçti.');
 }
 
 runTests().catch((err) => {

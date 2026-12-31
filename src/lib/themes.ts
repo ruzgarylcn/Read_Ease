@@ -96,6 +96,9 @@ export const FONTS: FontMeta[] = [
   },
 ];
 
+export const DYSLEXIA_FONT_CSS =
+  FONTS.find((f) => f.id === 'OpenDyslexic')!.cssFamily;
+
 export function getFontCss(fontId: FontId): string {
   return FONTS.find((f) => f.id === fontId)?.cssFamily ?? FONTS[0].cssFamily;
 }

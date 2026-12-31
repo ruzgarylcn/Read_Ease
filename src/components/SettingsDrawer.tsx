@@ -123,7 +123,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }
           {/* Font */}
           <div>
             <label htmlFor="re-font-select" className="block text-sm font-bold">
-              Yazı Tipi (yerel)
+              Orijinal Metin Yazı Tipi
             </label>
             <select
               id="re-font-select"
@@ -142,6 +142,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ returnFocusRef }
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 text-xs" style={{ color: 'var(--re-text-muted)' }}>
+              Sadeleştirilmiş metin, özet, sözlük ve quiz her zaman OpenDyslexic kullanır.
+            </p>
             {fontWarning && (
               <p className="mt-1.5 text-xs font-semibold" style={{ color: 'var(--re-warn)' }}>
                 OpenDyslexic yüklenemedi; yedek font kullanılıyor.

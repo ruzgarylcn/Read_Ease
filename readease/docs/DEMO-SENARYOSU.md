@@ -18,12 +18,12 @@
 
 2. **(0:45 – 1:25) Sadeleştirme ve OpenDyslexic Kilidi**  
    - **"Okumayı Başlat"** düğmesine basın (OCR süresinin okuma sayacına dahil edilmediğini vurgulayın).
-   - **Sadeleştir** düğmesine tıklayın; yan yana karşılaştırma, özet, sözlük ve quiz şıklarının tamamının **OpenDyslexic** fontuyla çizildiğini gösterin.
-   - Ayarlar'dan fontu **Lexend** yapıp tüm dönüşüm yüzeylerinin anında değiştiğini, sonra geri OpenDyslexic'e döndüğünüzü gösterin.
+   - Orijinal metnin **Times New Roman** ile açıldığını, **Sadeleştir** düğmesine basınca sadeleştirilmiş metin, özet, sözlük ve quiz şıklarının tamamının **OpenDyslexic** fontuna kilitlendiğini gösterin.
+   - Ayarlar'dan orijinal metin fontunu **Lexend** yapıp yalnızca orijinal alanın değiştiğini, sadeleştirilmiş/dönüştürülen yüzeylerin OpenDyslexic olarak kaldığını gösterin.
 
-3. **(1:25 – 1:55) Özet/Sözlük Sesli Okuma ve Piper Yedeği**  
+3. **(1:25 – 1:55) Özet/Sözlük Sesli Okuma ve Yerel TTS Yedeği**  
    - **Özet Çıkar** → **Özeti Dinle** düğmesine basın.
-   - Bulut seslerinin kapalı olduğunu, yerel ses yoksa Piper (`tr_TR-dfki-medium`) WAV yedeğinin çalıştığını ve TTS oynarken okuma sayacının artmadığını gösterin.
+   - Bulut seslerinin kapalı olduğunu, yerel ses yoksa **Piper / yerleşik eSpeak-NG** devreye girdiğini ve TTS oynarken okuma sayacının artmadığını gösterin.
 
 4. **(1:55 – 2:25) Quiz ve Oturum Kaydı**  
    - **"Okumayı Bitir"** → **Quiz** sekmesi → **Soruları Oluştur**.
